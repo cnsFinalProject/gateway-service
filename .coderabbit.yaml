@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+tone_instructions: "gateway-service의 변경에서 문제가 발생하는 조건, 관련 근거와 수정 후 확인 방법을 한국어로 간결하게 제시한다."
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^develop$"
+      - "^main$"
+  path_instructions:
+    - path: "**/*.{java,kt}"
+      instructions: >-
+        공개 경로와 보호 경로의 라우팅 및 인증 규칙이 일치하는지 확인한다. 보호 경로의 JWT 검증, 관리자 역할 제한, 내부 API의 외부 차단과 사용자·권한 헤더의 신뢰 경계를 검토한다.
+        WebSocket 연결은 NotificationService로, 계약 변경·수락·서명과 최신 계약 조회 REST 요청은 ContractService로 전달되는지 확인한다. 계약 당사자 권한은 업무 서비스에 남기고 JWT 차단 목록과 실제 라우팅은 합의한 계약을 따른다.
+        다른 서비스의 DB 직접 접근, 합의되지 않은 API·이벤트 변경, 실제 개인정보나 비밀값이 테스트와 로그에 남는 경로를 확인한다.
+    - path: "**/*.{yml,yaml,properties}"
+      instructions: >-
+        라우팅 설정 변경 시 공개·보호·관리자 경로, 내부 API 차단 및 WebSocket 업그레이드를 함께 확인한다. 오류 응답과 로그의 토큰 노출을 점검한다.
+    - path: "**/*.md"
+      instructions: >-
+        서비스 경계, 요구사항과 API·이벤트 초안, 실행 절차가 저장소의 실제 상태와 일치하는지 확인한다.
+        팀에서 확정하지 않은 경로·필드·상태 코드·이벤트·WBS 번호와 검증하지 않은 결과를 확정으로 표시하는지 검토한다.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "docs/project-context.md"
+      - "docs/architecture/overview.md"
+      - "docs/api/README.md"

@@ -9,7 +9,8 @@
 ## 서비스 간 연동
 
 - 사용자 앱과 관리자 웹에서 들어오는 외부 API 요청은 `/api/**` 경로를 통해 담당 서비스로 전달한다.
-- 서비스 간 호출용 `/internal/**`은 외부에 공개하지 않는다. WebSocket 연결은 NotificationService로 전달하는 설계다.
+- 서비스 간 호출용 `/internal/**`은 외부에 공개하지 않는다.
+- 앱의 WebSocket 연결 요청은 NotificationService로 전달한다. 계약 조건 변경·수락·서명 및 최신 계약 조회 REST 요청은 ContractService로 전달한다.
 - 업무 데이터와 계약 당사자 권한은 해당 업무 서비스가 관리한다.
 
 ## 기능 명세에서 정할 항목
