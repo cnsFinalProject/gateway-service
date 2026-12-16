@@ -29,6 +29,7 @@ public class AccessLogFilter implements WebFilter {
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
         if ("/actuator/health".equals(path)) {
+            // 들아온 요청이 헬스체크면... 헬스체크 요청 자체가 들어오면 로그 도배를 막기 위해 로깅을 생략
             return chain.filter(exchange);
         }
         long start = System.nanoTime();
