@@ -40,6 +40,12 @@ tasks.named('test') {
   useJUnitPlatform()
 }
 
+// bootRun은 내 PC에서만 쓰므로 local 프로필을 기본으로 켠다. 배포는 app.jar로 띄우므로 영향이 없다.
+// 다른 프로필은 --args='--spring.profiles.active=<프로필>'로 덮어쓴다.
+tasks.named('bootRun') {
+  systemProperty 'spring.profiles.active', 'local'
+}
+
 tasks.named('bootJar') {
   archiveFileName = 'app.jar'
 }
