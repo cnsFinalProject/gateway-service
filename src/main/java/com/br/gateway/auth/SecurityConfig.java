@@ -127,7 +127,8 @@ public class SecurityConfig {
                 .flatMap(t -> {
                     ErrorCode code = deniedCode(t.getT1(), t.getT2());
                     // gateway에서는 가입 전용 토큰이 회원 주소에 왔을 때만 나므로 남은 단계는 늘 ACCOUNT다.
-                    String details = code == CommonErrorCode.ONBOARDING_INCOMPLETE ? "{\"nextStep\":\"ACCOUNT\"}" : "{}";
+                    Map<String, Object> details = code == CommonErrorCode.ONBOARDING_INCOMPLETE
+                            ? Map.of("nextStep", "ACCOUNT") : Map.of();
                     return GatewayExceptionHandler.write(exchange, code, details);
                 });
 
