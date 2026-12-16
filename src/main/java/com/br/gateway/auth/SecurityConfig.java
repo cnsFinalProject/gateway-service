@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.core.Authentication;
@@ -39,6 +40,7 @@ import org.springframework.web.server.ServerWebExchange;
 import com.br.common.error.CommonErrorCode;
 import com.br.common.error.ErrorCode;
 import com.br.gateway.error.GatewayExceptionHandler;
+import com.br.gateway.trace.AccessLogFilter;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -118,6 +120,7 @@ public class SecurityConfig {
                         : isExpired(e) ? CommonErrorCode.TOKEN_EXPIRED
                         : CommonErrorCode.UNAUTHENTICATED);
         ServerAccessDeniedHandler denied = (exchange, e) -> exchange.getPrincipal()
+                .doOnNext(principal -> AccessLogFilter.recordUser(exchange, principal))
                 .map(principal -> typOf((Authentication) principal))
                 .defaultIfEmpty("")
                 .zipWith(accessOf(exchange))
@@ -139,6 +142,8 @@ public class SecurityConfig {
 
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                // 관리자 웹의 사전 요청(OPTIONS)을 토큰 확인 전에 답한다. 허용 주소는 CorsConfig
+                .cors(Customizer.withDefaults())
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .logout(ServerHttpSecurity.LogoutSpec::disable)

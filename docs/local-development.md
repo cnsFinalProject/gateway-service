@@ -36,11 +36,16 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun --args='--spring.pro
 | `VALKEY_PORT` | `6379` | `6379` |
 | `VALKEY_PASSWORD` | 없음 (필수). ElastiCache auth token, 비밀값으로 주입 | 빈 값 |
 | `VALKEY_SSL` | `true` | `false` |
+| `ADMIN_WEB_ORIGIN` | 미정. 비어 있으면 어떤 웹 주소도 CORS로 허용하지 않음 | 미정 |
 | `JWT_PUBLIC_KEY_LOCATION` | 없음 (필수) | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:./jwt-public.pem` |
 
 환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지는 저장소에 Dockerfile을 두지 않고 팀 공통 Java 이미지(infrastructure 저장소 `docker/java`)로 만들며, 포트는 기본값 8080입니다.
 
 서비스는 `/api/v1`이 붙은 주소를 그대로 받습니다. 표에 없는 메서드와 경로, `/internal/**`은 서비스로 넘기지 않습니다. 회원 토큰을 실었으면 404, 토큰이 없으면 401입니다. 꺼진 서비스나 응답 제한 시간(기본 10초)을 넘긴 요청은 503 `UPSTREAM_UNAVAILABLE`입니다.
+
+API 명세 오류 코드 탭의 `RATE_LIMITED` 기준에 따라 공개 API는 모두 IP당 1분에 10번, 비밀번호 확인(`POST /api/v1/me/password/verifications`)은 회원당 1분에 10번, 초대 대상 조회(`GET /api/v1/join/invitee`)는 회원당 1분에 20번까지 받고, 넘으면 429 `RATE_LIMITED`입니다(숫자는 가안). 라우트에 `RateLimit=ip,10`처럼 붙이며 라우트마다 따로 셉니다. 세는 곳은 Valkey이고, Valkey가 답하지 않으면 세지 않고 통과시킵니다. IP는 ALB가 `X-Forwarded-For` 맨 끝에 붙인 값을 씁니다.
+
+요청마다 `access` 로거로 한 줄을 남깁니다. 메서드, 경로, 상태, 걸린 시간, traceId, userId만 쓰고, Authorization 헤더와 본문과 쿼리 값은 남기지 않습니다. 경로에 든 아이디(아이디 확인)와 QR 값(QR 스캔)은 `*`로 가립니다.
 
 ## 테스트
 
@@ -51,6 +56,8 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun --args='--spring.pro
 테스트는 Testcontainers로 Valkey를 띄우므로 Docker가 켜져 있어야 합니다.
 
 - `SpecApiTest`: `src/test/resources/spec-apis.csv`(API 명세서 API 목록과 접근 등급)의 모든 API를 토큰 없음과 토큰 4종으로 불러, 등급대로 통과하거나 막히는지와 통과하면 담당 서비스로 가는지 가짜 서비스로 확인합니다. 명세에 API가 늘거나 바뀌면 이 파일, `application.yaml`, 회원이 아닌 등급이면 `SecurityConfig`를 같이 고칩니다.
+- `EdgeTest`: 요청 수 제한(IP, 회원), 관리자 웹 CORS 사전 요청, `/ws` 웹소켓 전달을 확인합니다.
+- `AccessLogTest`: 요청 로그 한 줄의 내용과, 토큰, 쿼리 값, 경로의 아이디와 QR 값이 남지 않는지 확인합니다.
 - `SessionTest`, `SessionStoreDownTest`: 회원 토큰의 세션을 Valkey와 비교하는 네 경우(같음, 다름, 키 없음, Valkey 장애)를 확인합니다.
 - `AuthTest`: 만료되거나 틀린 토큰, 공개 주소의 토큰 무시, 서비스로 넘기는 사용자 헤더를 확인합니다. 테스트 토큰은 실행할 때마다 새 키로 만듭니다.
 - `ErrorResponseTest`: gateway가 만드는 404, 503 응답 모양과 traceId 처리를 확인합니다.
