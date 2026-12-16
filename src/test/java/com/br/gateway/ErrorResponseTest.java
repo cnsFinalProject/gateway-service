@@ -17,6 +17,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.br.gateway.support.FakeServices;
 import com.br.gateway.support.TestTokens;
+import com.br.gateway.support.TestValkey;
 
 /** gateway가 직접 만드는 오류(404, 503)의 모양과 traceId 처리를 본다. 요청은 모두 회원 토큰을 싣는다. */
 @SpringBootTest(
@@ -33,6 +34,7 @@ class ErrorResponseTest {
     static void serviceUrls(DynamicPropertyRegistry registry) {
         services.register(registry);
         TestTokens.register(registry);
+        TestValkey.register(registry);
     }
 
     @AfterAll

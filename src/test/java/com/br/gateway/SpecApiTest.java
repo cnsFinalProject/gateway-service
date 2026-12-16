@@ -27,6 +27,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.br.gateway.support.FakeServices;
 import com.br.gateway.support.TestTokens;
+import com.br.gateway.support.TestValkey;
 
 /**
  * API 명세서 API 목록 전부를 토큰 없음과 토큰 4종으로 불러 본다.
@@ -56,6 +57,7 @@ class SpecApiTest {
     static void properties(DynamicPropertyRegistry registry) {
         services.register(registry);
         TestTokens.register(registry);
+        TestValkey.register(registry);
     }
 
     @AfterAll

@@ -14,6 +14,17 @@ spring:
         jwt:
           # user가 토큰 서명에 쓴 키의 공개 키(PEM) 위치. 예: file:/run/secrets/jwt-public.pem (RS256, 정할 것 2)
           public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
+  data:
+    redis:
+      # 세션 확인용 Valkey. 배포는 ElastiCache(TLS, auth token), 로컬은 infrastructure 저장소 local/compose.yaml의 valkey
+      host: ${VALKEY_HOST}
+      port: ${VALKEY_PORT:6379}
+      password: ${VALKEY_PASSWORD}
+      ssl:
+        enabled: ${VALKEY_SSL:true}
+      # 늦으면 오래 기다리지 않고 503으로 답한다 (가안)
+      connect-timeout: 1s
+      timeout: 1s
   cloud:
     gateway:
       server:
@@ -24,34 +35,36 @@ spring:
             response-timeout: 10s
           # 접근 등급은 여기 적지 않고 SecurityConfig에 둔다.
           # 표에 없는 메서드와 경로의 조합, /internal/** 은 라우트가 없으므로 404가 된다.
+          # 서비스 주소 기본값은 배포 네임스페이스 안의 쿠버네티스 Service 이름(<서비스>-service:8080, 가안)이다.
+          # Service가 파드 여러 개에 요청을 나눠 주므로 lb://는 쓰지 않는다. 로컬 주소는 application-local.yaml에 있다.
           routes:
             # user
             - id: user-public-get
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/auth/login-ids/{loginId}/availability,/api/v1/terms
 
             - id: user-public-post
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/signup,/api/v1/auth/login,/api/v1/auth/token/refresh,/api/v1/auth/kakao/login,/api/v1/auth/find-login-id,/api/v1/auth/password/reset
 
             - id: user-optional-post
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/identity-verifications
 
             - id: user-signup-put
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/terms-agreements
 
             - id: user-signup-post
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/me/identity
@@ -60,146 +73,146 @@ spring:
                 response-timeout: 15000
 
             - id: user-onboarding-or-member-get
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/me,/api/v1/me/accounts/candidates
 
             - id: user-onboarding-or-member-post
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/logout
 
             - id: user-onboarding-only-put
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/pin
 
             - id: user-member-put
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/primary-account,/api/v1/me/password
 
             - id: user-member-post
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/me/pin/approvals,/api/v1/me/pin/reset,/api/v1/me/social/kakao,/api/v1/me/withdrawal,/api/v1/me/password/verifications
 
             - id: user-member-patch
-              uri: ${USER_URL:http://localhost:8081}
+              uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=PATCH
                 - Path=/api/v1/me/pin
 
             # contract
             - id: contract-member-get
-              uri: ${CONTRACT_URL:http://localhost:8082}
+              uri: ${CONTRACT_URL:http://contract-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/me/contracts,/api/v1/contracts/{contractId},/api/v1/contracts/{contractId}/timeline,/api/v1/join/invitee,/api/v1/contracts/{contractId}/invite,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/changes,/api/v1/change-batches/{batchId}
 
             - id: contract-member-post
-              uri: ${CONTRACT_URL:http://localhost:8082}
+              uri: ${CONTRACT_URL:http://contract-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/join,/api/v1/join/{token},/api/v1/contracts/{contractId}/qr,/api/v1/contracts/{contractId}/confirm,/api/v1/contracts/{contractId}/approve,/api/v1/contracts/{contractId}/reject,/api/v1/contracts/{contractId}/cancel,/api/v1/contracts/{contractId}/invite/accept,/api/v1/contracts/{contractId}/invite/decline,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/offers/{offerId}/withdraw,/api/v1/contracts/{contractId}/agree,/api/v1/contracts/{contractId}/end,/api/v1/contracts/{contractId}/safety-check,/api/v1/contracts/{contractId}/reopen,/api/v1/contracts/{contractId}/sign,/api/v1/contracts/{contractId}/disburse,/api/v1/contracts/{contractId}/cancel-requests,/api/v1/cancel-requests/{requestId}/accept,/api/v1/cancel-requests/{requestId}/reject,/api/v1/cancel-requests/{requestId}/withdraw,/api/v1/contracts/{contractId}/changes,/api/v1/changes/{changeId}/withdraw,/api/v1/changes/{changeId}/accept,/api/v1/changes/{changeId}/reject,/api/v1/changes/{changeId}/accept-cancel,/api/v1/change-batches,/api/v1/change-batches/{batchId}/cancel
 
             # document
             - id: document-member-get
-              uri: ${DOCUMENT_URL:http://localhost:8086}
+              uri: ${DOCUMENT_URL:http://document-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/contracts/{contractId}/document,/api/v1/contracts/{contractId}/documents,/api/v1/documents/{documentId},/api/v1/documents/{documentId}/integrity
 
             # trade
             - id: trade-get
-              uri: ${TRADE_URL:http://localhost:8083}
+              uri: ${TRADE_URL:http://trade-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/me/summary,/api/v1/me/calendar,/api/v1/contracts/{contractId}/installments,/api/v1/transfers/{transferId},/api/v1/contracts/{contractId}/transfers,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/transfer-requests/{requestNo},/api/v1/openbanking/callback
 
             - id: trade-post
-              uri: ${TRADE_URL:http://localhost:8083}
+              uri: ${TRADE_URL:http://trade-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/installments/{installmentId}/repay,/api/v1/bank-maintenance-alerts,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/overdue-notes/{noteId}/answer,/api/v1/openbanking/registrations
 
             # notification
             - id: notification-member-get
-              uri: ${NOTIFICATION_URL:http://localhost:8084}
+              uri: ${NOTIFICATION_URL:http://notification-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/me/inbox,/api/v1/me/inbox/unread-count,/api/v1/me/alert-settings
 
             - id: notification-member-patch
-              uri: ${NOTIFICATION_URL:http://localhost:8084}
+              uri: ${NOTIFICATION_URL:http://notification-service:8080}
               predicates:
                 - Method=PATCH
                 - Path=/api/v1/me/inbox/{notificationId}/read
 
             - id: notification-member-post
-              uri: ${NOTIFICATION_URL:http://localhost:8084}
+              uri: ${NOTIFICATION_URL:http://notification-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/me/inbox/read-all
 
             - id: notification-member-put
-              uri: ${NOTIFICATION_URL:http://localhost:8084}
+              uri: ${NOTIFICATION_URL:http://notification-service:8080}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/alert-settings,/api/v1/me/device-token
 
             - id: notification-member-delete
-              uri: ${NOTIFICATION_URL:http://localhost:8084}
+              uri: ${NOTIFICATION_URL:http://notification-service:8080}
               predicates:
                 - Method=DELETE
                 - Path=/api/v1/me/device-token
 
             # STOMP 연결. /api/v1 없이 넘기고 토큰은 notification이 CONNECT 때 확인한다 (4단계에서 확인)
             - id: notification-ws
-              uri: ${NOTIFICATION_WS_URL:ws://localhost:8084}
+              uri: ${NOTIFICATION_WS_URL:ws://notification-service:8080}
               predicates:
                 - Method=GET
                 - Path=/ws
 
             # admin
             - id: admin-public-post
-              uri: ${ADMIN_URL:http://localhost:8085}
+              uri: ${ADMIN_URL:http://admin-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/admin/auth/login
 
             - id: admin-admin-get
-              uri: ${ADMIN_URL:http://localhost:8085}
+              uri: ${ADMIN_URL:http://admin-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/admin/dashboard,/api/v1/admin/members,/api/v1/admin/contracts,/api/v1/admin/transfers,/api/v1/admin/issues,/api/v1/admin/audit-logs,/api/v1/admin/services/health
 
             # ai (가안)
             - id: ai-member-get
-              uri: ${AI_URL:http://localhost:8087}
+              uri: ${AI_URL:http://ai-service:8080}
               predicates:
                 - Method=GET
                 - Path=/api/v1/assistant/settings,/api/v1/assistant/runs/latest,/api/v1/assistant/memories
 
             - id: ai-member-put
-              uri: ${AI_URL:http://localhost:8087}
+              uri: ${AI_URL:http://ai-service:8080}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/assistant/settings,/api/v1/assistant/memories/{memoryId}
 
             - id: ai-member-post
-              uri: ${AI_URL:http://localhost:8087}
+              uri: ${AI_URL:http://ai-service:8080}
               predicates:
                 - Method=POST
                 - Path=/api/v1/assistant/runs,/api/v1/assistant/runs/{runId}/answer,/api/v1/assistant/runs/{runId}/stop,/api/v1/assistant/drafts/{draftId}/discard,/api/v1/assistant/drafts/{draftId}/revise
 
             - id: ai-member-delete
-              uri: ${AI_URL:http://localhost:8087}
+              uri: ${AI_URL:http://ai-service:8080}
               predicates:
                 - Method=DELETE
                 - Path=/api/v1/assistant/memories/{memoryId}
@@ -209,3 +222,7 @@ management:
     web:
       exposure:
         include: health
+  health:
+    redis:
+      # Valkey가 멈춰도 gateway를 다시 띄워 봐야 소용없고, 공개 주소(약관, 아이디 확인)는 계속 답해야 한다.
+      enabled: false

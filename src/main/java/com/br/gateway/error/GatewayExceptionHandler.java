@@ -8,6 +8,8 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -96,7 +98,10 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
     /** 서비스에 연결하지 못했거나, 주소를 못 찾았거나, 제시간에 답을 못 받았거나, 답 중간에 끊겼다. */
     private static boolean isUpstreamFailure(Throwable ex) {
         for (Throwable t = ex; t != null; t = t.getCause()) {
-            if (t instanceof ConnectException
+            // Valkey(세션 확인)에 닿지 못했거나 제시간에 답을 못 받음
+            if (t instanceof DataAccessResourceFailureException
+                    || t instanceof QueryTimeoutException
+                    || t instanceof ConnectException
                     || t instanceof UnknownHostException
                     || t instanceof TimeoutException
                     || t instanceof PrematureCloseException) {
