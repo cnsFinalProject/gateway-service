@@ -17,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 
+import com.br.common.error.CommonErrorCode;
+import com.br.common.error.ErrorCode;
 import com.br.gateway.trace.TraceIdFilter;
 
 import reactor.core.publisher.Mono;
@@ -44,7 +46,7 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
         String traceId = TraceIdFilter.traceIdOf(exchange);
         String method = exchange.getRequest().getMethod().name();
         String path = exchange.getRequest().getPath().value();
-        if (code == ErrorCode.INTERNAL_ERROR) {
+        if (code == CommonErrorCode.INTERNAL_ERROR) {
             log.error("{} {} -> {} traceId={}", method, path, code, traceId, ex);
         } else {
             log.warn("{} {} -> {} traceId={} cause={}", method, path, code, traceId, ex.toString());
@@ -59,25 +61,25 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
 
     static ErrorCode classify(Throwable ex) {
         if (isUpstreamFailure(ex)) {
-            return ErrorCode.UPSTREAM_UNAVAILABLE;
+            return CommonErrorCode.UPSTREAM_UNAVAILABLE;
         }
         if (ex instanceof ResponseStatusException rse) {
             HttpStatusCode status = rse.getStatusCode();
             // 라우트가 없거나 그 메서드가 없음. 명세에 없는 메서드와 경로의 조합은 모두 404로 답한다.
             if (status.value() == HttpStatus.NOT_FOUND.value()
                     || status.value() == HttpStatus.METHOD_NOT_ALLOWED.value()) {
-                return ErrorCode.NOT_FOUND;
+                return CommonErrorCode.NOT_FOUND;
             }
             // 응답 제한 시간 초과(gateway가 504로 바꿔 던짐)와 서비스 사용 불가
             if (status.value() == HttpStatus.GATEWAY_TIMEOUT.value()
                     || status.value() == HttpStatus.SERVICE_UNAVAILABLE.value()) {
-                return ErrorCode.UPSTREAM_UNAVAILABLE;
+                return CommonErrorCode.UPSTREAM_UNAVAILABLE;
             }
             if (status.value() == HttpStatus.BAD_REQUEST.value()) {
-                return ErrorCode.VALIDATION_FAILED;
+                return CommonErrorCode.VALIDATION_FAILED;
             }
         }
-        return ErrorCode.INTERNAL_ERROR;
+        return CommonErrorCode.INTERNAL_ERROR;
     }
 
     /** 서비스에 연결하지 못했거나, 주소를 못 찾았거나, 제시간에 답을 못 받았거나, 답 중간에 끊겼다. */

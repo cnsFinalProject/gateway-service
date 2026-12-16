@@ -30,7 +30,7 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다.
 | `DOCUMENT_URL` | `http://localhost:8086` |
 | `AI_URL` | `http://localhost:8087` |
 
-환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지 안에서는 `SERVER_PORT=8080`으로 뜹니다.
+환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지는 저장소에 Dockerfile을 두지 않고 팀 공통 Java 이미지(infrastructure 저장소 `docker/java`)로 만들며, 포트는 기본값 8080입니다.
 
 서비스는 `/api/v1`이 붙은 주소를 그대로 받습니다. 표에 없는 메서드와 경로, `/internal/**`은 gateway가 404로 답합니다. 꺼진 서비스나 응답 제한 시간(기본 10초)을 넘긴 요청은 503 `UPSTREAM_UNAVAILABLE`입니다.
 
