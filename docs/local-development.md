@@ -6,10 +6,12 @@ Java 21과 Gradle Wrapper로 저장소 루트에서 실행합니다.
 
 ```powershell
 .\gradlew.bat build
-.\gradlew.bat bootRun --args='--spring.profiles.active=local'
+.\gradlew.bat bootRun
 ```
 
-macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun --args='--spring.profiles.active=local'`을 사용합니다. IntelliJ에서는 실행 설정의 Active profiles에 `local`을 넣습니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
+macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다. `bootRun`은 `local` 프로필을 기본으로 켜므로 인자가 필요 없습니다. IntelliJ에서는 Gradle 창의 `Tasks > application > bootRun`을 실행합니다. 메인 클래스를 직접 실행할 때는 실행 설정의 Active profiles에 `local`을 넣어야 합니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
+
+JWT 공개 키는 `src/main/resources/local/jwt-public.pem`을 씁니다. user가 로컬 서명 키를 정하면 이 파일을 그 공개 키로 바꿔 커밋합니다. 팀원은 pull만 하면 되고 설정은 바꾸지 않습니다. 내 PC에서만 다른 키를 쓰려면 환경 변수 `JWT_PUBLIC_KEY_LOCATION`을 줍니다.
 
 | 서비스 | 로컬 포트 | 상태 확인 |
 | --- | --- | --- |
@@ -37,7 +39,7 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun --args='--spring.pro
 | `VALKEY_PASSWORD` | 없음 (필수). ElastiCache auth token, 비밀값으로 주입 | 빈 값 |
 | `VALKEY_SSL` | `true` | `false` |
 | `ADMIN_WEB_ORIGIN` | 미정. 비어 있으면 어떤 웹 주소도 CORS로 허용하지 않음 | 미정 |
-| `JWT_PUBLIC_KEY_LOCATION` | 없음 (필수) | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:./jwt-public.pem` |
+| `JWT_PUBLIC_KEY_LOCATION` | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:/run/secrets/jwt-public.pem` | `classpath:local/jwt-public.pem` (로컬 전용 공개 키. 짝인 개인 키는 저장소에 없고, user와 로컬 서명 키를 맞추면 바꾼다) |
 
 환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지는 저장소에 Dockerfile을 두지 않고 팀 공통 Java 이미지(infrastructure 저장소 `docker/java`)로 만들며, 포트는 기본값 8080입니다.
 
