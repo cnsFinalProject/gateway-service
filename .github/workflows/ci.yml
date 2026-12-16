@@ -1,0 +1,21 @@
+name: Service CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    uses: cnsFinalProject/infrastructure/.github/workflows/reusable-service-ci.yml@5d1bad71677a575d6bc9e86b4844272fe9da713f
+    with:
+      service-name: gateway-service
+      use-default-java-image: true
