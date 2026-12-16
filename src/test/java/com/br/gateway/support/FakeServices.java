@@ -50,6 +50,8 @@ public final class FakeServices implements AutoCloseable {
     /** application.yaml의 USER_URL 같은 자리표시자에 가짜 서비스 주소를 넣는다. */
     public void register(DynamicPropertyRegistry registry) {
         urls.forEach((name, url) -> registry.add(name.toUpperCase(Locale.ROOT) + "_URL", () -> url));
+        // /ws 라우트 주소. HTTP 테스트에서는 부르지 않지만 설정에 값이 있어야 gateway가 뜬다.
+        registry.add("NOTIFICATION_WS_URL", () -> "ws://localhost:" + unusedPort());
     }
 
     @Override
@@ -113,7 +115,7 @@ public final class FakeServices implements AutoCloseable {
         }
     }
 
-    private static int unusedPort() {
+    public static int unusedPort() {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         } catch (IOException e) {

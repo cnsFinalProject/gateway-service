@@ -27,7 +27,6 @@ import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
-import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.oauth2.server.resource.web.server.authentication.ServerBearerTokenAuthenticationConverter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
@@ -113,9 +112,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
-        ServerAuthenticationEntryPoint unauthenticated = (exchange, e) ->
-                GatewayExceptionHandler.write(exchange, isExpired(e) ? CommonErrorCode.TOKEN_EXPIRED : CommonErrorCode.UNAUTHENTICATED);
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, SessionCheck sessions) {
+        ServerAuthenticationEntryPoint unauthenticated = (exchange, e) -> GatewayExceptionHandler.write(exchange,
+                e instanceof SessionCheck.SessionReplacedException ? CommonErrorCode.SESSION_REPLACED
+                        : isExpired(e) ? CommonErrorCode.TOKEN_EXPIRED
+                        : CommonErrorCode.UNAUTHENTICATED);
         ServerAccessDeniedHandler denied = (exchange, e) -> exchange.getPrincipal()
                 .map(principal -> typOf((Authentication) principal))
                 .defaultIfEmpty("")
@@ -163,7 +164,9 @@ public class SecurityConfig {
                 .oauth2ResourceServer(rs -> rs
                         .bearerTokenConverter(exchange -> matches(exchange, Access.PUBLIC)
                                 .flatMap(isPublic -> isPublic ? Mono.empty() : bearer.convert(exchange)))
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new ReactiveJwtAuthenticationConverterAdapter(jwtConverter)))
+                        // 서명과 만료가 맞으면 세션을 확인하고 토큰 종류를 권한으로 바꾼다.
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> sessions.verify(token)
+                                .then(Mono.fromSupplier(() -> jwtConverter.convert(token)))))
                         .authenticationEntryPoint(unauthenticated)
                         .accessDeniedHandler(denied))
                 .exceptionHandling(ex -> ex

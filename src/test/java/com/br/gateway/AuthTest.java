@@ -13,6 +13,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.br.gateway.support.FakeServices;
 import com.br.gateway.support.TestTokens;
+import com.br.gateway.support.TestValkey;
 
 /** 토큰이 틀리거나 만료됐을 때와 서비스로 넘기는 헤더를 본다. 등급별 통과와 거절은 SpecApiTest가 본다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -25,6 +26,7 @@ class AuthTest {
     static void properties(DynamicPropertyRegistry registry) {
         services.register(registry);
         TestTokens.register(registry);
+        TestValkey.register(registry);
     }
 
     @AfterAll

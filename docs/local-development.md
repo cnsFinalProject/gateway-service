@@ -6,10 +6,10 @@ Java 21과 Gradle Wrapper로 저장소 루트에서 실행합니다.
 
 ```powershell
 .\gradlew.bat build
-.\gradlew.bat bootRun
+.\gradlew.bat bootRun --args='--spring.profiles.active=local'
 ```
 
-macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다.
+macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun --args='--spring.profiles.active=local'`을 사용합니다. IntelliJ에서는 실행 설정의 Active profiles에 `local`을 넣습니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
 
 | 서비스 | 로컬 포트 | 상태 확인 |
 | --- | --- | --- |
@@ -17,19 +17,26 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다.
 
 ## 넘겨줄 서비스 주소
 
-라우팅 표는 `src/main/resources/application.yaml`에 있습니다. 서비스 주소는 환경 변수로 받고, 없으면 아래 로컬 기본값을 씁니다.
+라우팅 표는 `src/main/resources/application.yaml`에 있습니다. 서비스 주소는 환경 변수로 받고, 없으면 프로필에 따라 아래 기본값을 씁니다.
 
-| 환경 변수 | 로컬 기본값 |
-| --- | --- |
-| `USER_URL` | `http://localhost:8081` |
-| `CONTRACT_URL` | `http://localhost:8082` |
-| `TRADE_URL` | `http://localhost:8083` |
-| `NOTIFICATION_URL` | `http://localhost:8084` |
-| `NOTIFICATION_WS_URL` | `ws://localhost:8084` |
-| `ADMIN_URL` | `http://localhost:8085` |
-| `DOCUMENT_URL` | `http://localhost:8086` |
-| `AI_URL` | `http://localhost:8087` |
-| `JWT_PUBLIC_KEY_LOCATION` | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:./jwt-public.pem` |
+- 기본(배포): 같은 네임스페이스의 쿠버네티스 Service 이름입니다. Service 이름은 저장소 이름과 같고 포트는 8080입니다(포트는 가안). 파드 여러 개에 나눠 보내는 일은 Service가 합니다.
+- `local` 프로필: `src/main/resources/application-local.yaml`의 내 PC 주소입니다. 서비스별 로컬 포트는 가안입니다.
+
+| 환경 변수 | 기본(배포) | `local` 프로필 |
+| --- | --- | --- |
+| `USER_URL` | `http://user-service:8080` | `http://localhost:8081` |
+| `CONTRACT_URL` | `http://contract-service:8080` | `http://localhost:8082` |
+| `TRADE_URL` | `http://trade-service:8080` | `http://localhost:8083` |
+| `NOTIFICATION_URL` | `http://notification-service:8080` | `http://localhost:8084` |
+| `NOTIFICATION_WS_URL` | `ws://notification-service:8080` | `ws://localhost:8084` |
+| `ADMIN_URL` | `http://admin-service:8080` | `http://localhost:8085` |
+| `DOCUMENT_URL` | `http://document-service:8080` | `http://localhost:8086` |
+| `AI_URL` | `http://ai-service:8080` | `http://localhost:8087` |
+| `VALKEY_HOST` | 없음 (필수). ElastiCache 주 엔드포인트 | `localhost` (infrastructure 저장소 `local/compose.yaml`) |
+| `VALKEY_PORT` | `6379` | `6379` |
+| `VALKEY_PASSWORD` | 없음 (필수). ElastiCache auth token, 비밀값으로 주입 | 빈 값 |
+| `VALKEY_SSL` | `true` | `false` |
+| `JWT_PUBLIC_KEY_LOCATION` | 없음 (필수) | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:./jwt-public.pem` |
 
 환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지는 저장소에 Dockerfile을 두지 않고 팀 공통 Java 이미지(infrastructure 저장소 `docker/java`)로 만들며, 포트는 기본값 8080입니다.
 
@@ -41,7 +48,10 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다.
 .\gradlew.bat test
 ```
 
+테스트는 Testcontainers로 Valkey를 띄우므로 Docker가 켜져 있어야 합니다.
+
 - `SpecApiTest`: `src/test/resources/spec-apis.csv`(API 명세서 API 목록과 접근 등급)의 모든 API를 토큰 없음과 토큰 4종으로 불러, 등급대로 통과하거나 막히는지와 통과하면 담당 서비스로 가는지 가짜 서비스로 확인합니다. 명세에 API가 늘거나 바뀌면 이 파일, `application.yaml`, 회원이 아닌 등급이면 `SecurityConfig`를 같이 고칩니다.
+- `SessionTest`, `SessionStoreDownTest`: 회원 토큰의 세션을 Valkey와 비교하는 네 경우(같음, 다름, 키 없음, Valkey 장애)를 확인합니다.
 - `AuthTest`: 만료되거나 틀린 토큰, 공개 주소의 토큰 무시, 서비스로 넘기는 사용자 헤더를 확인합니다. 테스트 토큰은 실행할 때마다 새 키로 만듭니다.
 - `ErrorResponseTest`: gateway가 만드는 404, 503 응답 모양과 traceId 처리를 확인합니다.
 

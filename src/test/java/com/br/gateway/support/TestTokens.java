@@ -56,6 +56,16 @@ public final class TestTokens {
         return sign(OTHER_KEYS.getPrivate(), claims(typ, Instant.now().plusSeconds(600)));
     }
 
+    /** 회원 번호와 세션 번호를 정한 토큰. 세션 확인 테스트에서 쓴다. */
+    public static String token(String typ, String userId, String sid) {
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
+                .subject(userId).claim("typ", typ).expirationTime(Date.from(Instant.now().plusSeconds(600)));
+        if (sid != null) {
+            builder.claim("sid", sid);
+        }
+        return sign(KEYS.getPrivate(), builder.build());
+    }
+
     public static String withoutTyp() {
         return sign(KEYS.getPrivate(), new JWTClaimsSet.Builder()
                 .subject(USER_ID).expirationTime(Date.from(Instant.now().plusSeconds(600))).build());

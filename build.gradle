@@ -28,8 +28,11 @@ dependencies {
   // 오류 코드와 오류 응답 모양. common-web은 MVC용이라 쓰지 않는다.
   implementation 'com.github.cnsFinalProject.common:common-core:v0.2.0'
   implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+  // 세션 확인용 Valkey(Redis 호환) 읽기
+  implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
 
   testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'org.testcontainers:testcontainers'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
