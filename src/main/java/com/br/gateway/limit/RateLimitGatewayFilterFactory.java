@@ -1,0 +1,90 @@
+package com.br.gateway.limit;
+
+import java.security.Principal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
+import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolver;
+import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddressResolver;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.stereotype.Component;
+
+import com.br.common.error.CommonErrorCode;
+import com.br.gateway.error.GatewayExceptionHandler;
+
+import reactor.core.publisher.Mono;
+
+/**
+ * 라우트 하나에서 1분에 받는 요청 수를 IP나 회원마다 센다 (gateway 준비 문서 6장). 넘으면 429 RATE_LIMITED.
+ * 라우트에 {@code RateLimit=ip,10} 또는 {@code RateLimit=user,20}으로 붙인다. 회원 토큰이 없으면 IP로 센다.
+ * 세는 곳은 Valkey라 gateway 파드가 여러 개여도 같이 센다. Valkey가 답하지 않으면 503이다.
+ */
+@Component
+public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<RateLimitGatewayFilterFactory.Config> {
+
+    private static final Duration WINDOW = Duration.ofMinutes(1);
+
+    // ALB가 X-Forwarded-For 맨 끝에 붙인 값만 믿는다. 앱이 앞에 적어 보낸 값은 무시한다.
+    private static final RemoteAddressResolver CLIENT_IP = XForwardedRemoteAddressResolver.maxTrustedIndex(1);
+
+    private final ReactiveStringRedisTemplate valkey;
+
+    public RateLimitGatewayFilterFactory(ReactiveStringRedisTemplate valkey) {
+        super(Config.class);
+        this.valkey = valkey;
+    }
+
+    @Override
+    public List<String> shortcutFieldOrder() {
+        return List.of("by", "perMinute");
+    }
+
+    @Override
+    public GatewayFilter apply(Config config) {
+        return (exchange, chain) -> {
+            Route route = exchange.getRequiredAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
+            Mono<String> user = "user".equals(config.by)
+                    ? exchange.getPrincipal().map(Principal::getName).map(id -> "user:" + id)
+                    : Mono.empty();
+            return user
+                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + CLIENT_IP.resolve(exchange).getAddress().getHostAddress()))
+                    .flatMap(who -> count("rate:" + route.getId() + ":" + who + ":" + Instant.now().getEpochSecond() / 60))
+                    .flatMap(n -> n > config.perMinute
+                            ? GatewayExceptionHandler.write(exchange, CommonErrorCode.RATE_LIMITED)
+                            : chain.filter(exchange));
+        };
+    }
+
+    // 분마다 새 키를 쓰므로, 유지 시간을 못 걸어도 다음 분에는 다시 0부터 센다.
+    private Mono<Long> count(String key) {
+        return valkey.opsForValue().increment(key)
+                .flatMap(n -> n == 1 ? valkey.expire(key, WINDOW).thenReturn(n) : Mono.just(n));
+    }
+
+    public static class Config {
+        /** ip 또는 user */
+        private String by;
+        private int perMinute;
+
+        public String getBy() {
+            return by;
+        }
+
+        public void setBy(String by) {
+            this.by = by;
+        }
+
+        public int getPerMinute() {
+            return perMinute;
+        }
+
+        public void setPerMinute(int perMinute) {
+            this.perMinute = perMinute;
+        }
+    }
+}

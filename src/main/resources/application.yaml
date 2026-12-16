@@ -43,13 +43,31 @@ spring:
               uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=GET
-                - Path=/api/v1/auth/login-ids/{loginId}/availability,/api/v1/terms
+                - Path=/api/v1/terms
+
+            # 요청 수 제한: IP당 1분에 10번 (가안, 정할 것 8)
+            - id: user-public-get-limited
+              uri: ${USER_URL:http://user-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/auth/login-ids/{loginId}/availability
+              filters:
+                - RateLimit=ip,10
 
             - id: user-public-post
               uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
-                - Path=/api/v1/auth/signup,/api/v1/auth/login,/api/v1/auth/token/refresh,/api/v1/auth/kakao/login,/api/v1/auth/find-login-id,/api/v1/auth/password/reset
+                - Path=/api/v1/auth/signup,/api/v1/auth/token/refresh,/api/v1/auth/kakao/login,/api/v1/auth/password/reset
+
+            # 요청 수 제한: IP당 1분에 10번 (가안, 정할 것 8). 로그인 실패 잠금은 user가 한다
+            - id: user-public-post-limited
+              uri: ${USER_URL:http://user-service:8080}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/auth/login,/api/v1/auth/find-login-id
+              filters:
+                - RateLimit=ip,10
 
             - id: user-optional-post
               uri: ${USER_URL:http://user-service:8080}
@@ -113,7 +131,16 @@ spring:
               uri: ${CONTRACT_URL:http://contract-service:8080}
               predicates:
                 - Method=GET
-                - Path=/api/v1/me/contracts,/api/v1/contracts/{contractId},/api/v1/contracts/{contractId}/timeline,/api/v1/join/invitee,/api/v1/contracts/{contractId}/invite,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/changes,/api/v1/change-batches/{batchId}
+                - Path=/api/v1/me/contracts,/api/v1/contracts/{contractId},/api/v1/contracts/{contractId}/timeline,/api/v1/contracts/{contractId}/invite,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/changes,/api/v1/change-batches/{batchId}
+
+            # 아이디로 초대 대상 찾기. 요청 수 제한: 회원당 1분에 20번 (가안, 정할 것 8)
+            - id: contract-member-get-limited
+              uri: ${CONTRACT_URL:http://contract-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/join/invitee
+              filters:
+                - RateLimit=user,20
 
             - id: contract-member-post
               uri: ${CONTRACT_URL:http://contract-service:8080}
@@ -172,7 +199,7 @@ spring:
                 - Method=DELETE
                 - Path=/api/v1/me/device-token
 
-            # STOMP 연결. /api/v1 없이 넘기고 토큰은 notification이 CONNECT 때 확인한다 (4단계에서 확인)
+            # STOMP 연결. /api/v1 없이 넘기고 토큰은 notification이 CONNECT 때 확인한다
             - id: notification-ws
               uri: ${NOTIFICATION_WS_URL:ws://notification-service:8080}
               predicates:
@@ -185,6 +212,9 @@ spring:
               predicates:
                 - Method=POST
                 - Path=/api/v1/admin/auth/login
+              filters:
+                # 요청 수 제한: IP당 1분에 10번 (가안, 정할 것 8)
+                - RateLimit=ip,10
 
             - id: admin-admin-get
               uri: ${ADMIN_URL:http://admin-service:8080}
