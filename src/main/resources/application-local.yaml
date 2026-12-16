@@ -1,14 +1,17 @@
 # local 프로필: 내 PC에서 IntelliJ로 띄울 때 쓰는 주소.
 # 기본 설정(application.yaml)의 기본값은 배포 기준(쿠버네티스 Service 이름, TLS Valkey)이다.
 # 환경 변수를 주면 여기 값보다 환경 변수가 먼저다.
-USER_URL: http://localhost:8081
+USER_URL: http://localhost:8089
 CONTRACT_URL: http://localhost:8082
 TRADE_URL: http://localhost:8083
 NOTIFICATION_URL: http://localhost:8084
 NOTIFICATION_WS_URL: ws://localhost:8084
 ADMIN_URL: http://localhost:8085
 DOCUMENT_URL: http://localhost:8086
+# ai-service(FastAPI)는 uvicorn --port 8087로 띄운다
 AI_URL: http://localhost:8087
+# open-banking-service(모의 오픈뱅킹)는 로컬 8088. gateway 경로가 없다(trade만 직접 부른다)
+# TODO(결정필요): 앱이 모의 오픈뱅킹 화면(동의 등)을 직접 열어야 하면 gateway 경로와 OPEN_BANKING_URL을 정한다
 # infrastructure 저장소 local/compose.yaml의 valkey (TLS, 비밀번호 없음)
 VALKEY_HOST: localhost
 VALKEY_PASSWORD: ""

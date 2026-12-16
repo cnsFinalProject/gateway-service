@@ -26,7 +26,7 @@ JWT 공개 키는 `src/main/resources/local/jwt-public.pem`을 씁니다. user�
 
 | 환경 변수 | 기본(배포) | `local` 프로필 |
 | --- | --- | --- |
-| `USER_URL` | `http://user-service:8080` | `http://localhost:8081` |
+| `USER_URL` | `http://user-service:8080` | `http://localhost:8089` |
 | `CONTRACT_URL` | `http://contract-service:8080` | `http://localhost:8082` |
 | `TRADE_URL` | `http://trade-service:8080` | `http://localhost:8083` |
 | `NOTIFICATION_URL` | `http://notification-service:8080` | `http://localhost:8084` |
