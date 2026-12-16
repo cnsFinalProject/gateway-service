@@ -39,18 +39,13 @@ spring:
           # Service가 파드 여러 개에 요청을 나눠 주므로 lb://는 쓰지 않는다. 로컬 주소는 application-local.yaml에 있다.
           routes:
             # user
+            # 공개 API는 모두 요청 수를 센다(API 명세 오류 코드 RATE_LIMITED). IP당 1분에 10번 (가안, 정할 것 8).
+            # 라우트마다 따로 센다. 로그인 실패 잠금 같은 계정 기준 제한은 user가 한다
             - id: user-public-get
               uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=GET
-                - Path=/api/v1/terms
-
-            # 요청 수 제한: IP당 1분에 10번 (가안, 정할 것 8)
-            - id: user-public-get-limited
-              uri: ${USER_URL:http://user-service:8080}
-              predicates:
-                - Method=GET
-                - Path=/api/v1/auth/login-ids/{loginId}/availability
+                - Path=/api/v1/auth/login-ids/{loginId}/availability,/api/v1/terms
               filters:
                 - RateLimit=ip,10
 
@@ -58,14 +53,7 @@ spring:
               uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
-                - Path=/api/v1/auth/signup,/api/v1/auth/token/refresh,/api/v1/auth/kakao/login,/api/v1/auth/password/reset
-
-            # 요청 수 제한: IP당 1분에 10번 (가안, 정할 것 8). 로그인 실패 잠금은 user가 한다
-            - id: user-public-post-limited
-              uri: ${USER_URL:http://user-service:8080}
-              predicates:
-                - Method=POST
-                - Path=/api/v1/auth/login,/api/v1/auth/find-login-id
+                - Path=/api/v1/auth/signup,/api/v1/auth/login,/api/v1/auth/token/refresh,/api/v1/auth/kakao/login,/api/v1/auth/find-login-id,/api/v1/auth/password/reset
               filters:
                 - RateLimit=ip,10
 
@@ -74,6 +62,9 @@ spring:
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/identity-verifications
+              filters:
+                # 공개 API라 IP로 센다(회원 토큰을 실어도 같은 IP 기준). 1분에 10번 (가안)
+                - RateLimit=ip,10
 
             - id: user-signup-put
               uri: ${USER_URL:http://user-service:8080}
@@ -118,7 +109,16 @@ spring:
               uri: ${USER_URL:http://user-service:8080}
               predicates:
                 - Method=POST
-                - Path=/api/v1/me/pin/approvals,/api/v1/me/pin/reset,/api/v1/me/social/kakao,/api/v1/me/withdrawal,/api/v1/me/password/verifications
+                - Path=/api/v1/me/pin/approvals,/api/v1/me/pin/reset,/api/v1/me/social/kakao,/api/v1/me/withdrawal
+
+            # 비밀번호 확인(API-USR-24). 요청 수 제한: 회원당 1분에 10번 (가안, API 명세 오류 코드 RATE_LIMITED)
+            - id: user-member-post-limited
+              uri: ${USER_URL:http://user-service:8080}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/me/password/verifications
+              filters:
+                - RateLimit=user,10
 
             - id: user-member-patch
               uri: ${USER_URL:http://user-service:8080}
@@ -160,7 +160,16 @@ spring:
               uri: ${TRADE_URL:http://trade-service:8080}
               predicates:
                 - Method=GET
-                - Path=/api/v1/me/summary,/api/v1/me/calendar,/api/v1/contracts/{contractId}/installments,/api/v1/transfers/{transferId},/api/v1/contracts/{contractId}/transfers,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/transfer-requests/{requestNo},/api/v1/openbanking/callback
+                - Path=/api/v1/me/summary,/api/v1/me/calendar,/api/v1/contracts/{contractId}/installments,/api/v1/transfers/{transferId},/api/v1/contracts/{contractId}/transfers,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/transfer-requests/{requestNo}
+
+            # 오픈뱅킹 계좌 등록 화면에서 돌아오는 공개 주소. 요청 수 제한: IP당 1분에 10번 (가안)
+            - id: trade-public-get
+              uri: ${TRADE_URL:http://trade-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/api/v1/openbanking/callback
+              filters:
+                - RateLimit=ip,10
 
             - id: trade-post
               uri: ${TRADE_URL:http://trade-service:8080}

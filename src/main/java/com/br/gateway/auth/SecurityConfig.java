@@ -40,6 +40,7 @@ import org.springframework.web.server.ServerWebExchange;
 import com.br.common.error.CommonErrorCode;
 import com.br.common.error.ErrorCode;
 import com.br.gateway.error.GatewayExceptionHandler;
+import com.br.gateway.trace.AccessLogFilter;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -119,6 +120,7 @@ public class SecurityConfig {
                         : isExpired(e) ? CommonErrorCode.TOKEN_EXPIRED
                         : CommonErrorCode.UNAUTHENTICATED);
         ServerAccessDeniedHandler denied = (exchange, e) -> exchange.getPrincipal()
+                .doOnNext(principal -> AccessLogFilter.recordUser(exchange, principal))
                 .map(principal -> typOf((Authentication) principal))
                 .defaultIfEmpty("")
                 .zipWith(accessOf(exchange))

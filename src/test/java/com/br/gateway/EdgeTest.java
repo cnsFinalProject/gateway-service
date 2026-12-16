@@ -81,6 +81,20 @@ class EdgeTest {
     }
 
     @Test
+    void 비밀번호_확인은_회원당_1분에_10번이고_공개_API는_모두_센다() {
+        TestValkey.putSession("33", "sess-a");
+        for (int i = 0; i < 10; i++) {
+            passwordCheck().expectStatus().isOk();
+        }
+        passwordCheck().expectStatus().isEqualTo(429).expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
+
+        for (int i = 0; i < 10; i++) {
+            client().get().uri("/api/v1/terms").header("X-Forwarded-For", "203.0.113.20").exchange().expectStatus().isOk();
+        }
+        client().get().uri("/api/v1/terms").header("X-Forwarded-For", "203.0.113.20").exchange().expectStatus().isEqualTo(429);
+    }
+
+    @Test
     void 관리자_웹의_사전_요청은_토큰_없이_허용하고_다른_웹_주소는_막는다() {
         preflight(ADMIN_WEB)
                 .expectStatus().isOk()
@@ -102,6 +116,12 @@ class EdgeTest {
 
     private WebTestClient.ResponseSpec login(String forwardedFor) {
         return client().post().uri("/api/v1/auth/login").header("X-Forwarded-For", forwardedFor).exchange();
+    }
+
+    private WebTestClient.ResponseSpec passwordCheck() {
+        return client().post().uri("/api/v1/me/password/verifications")
+                .header("Authorization", "Bearer " + TestTokens.token("USER", "33", "sess-a"))
+                .exchange();
     }
 
     private WebTestClient.ResponseSpec invitee(String userId) {

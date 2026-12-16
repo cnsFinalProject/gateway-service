@@ -5,12 +5,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolver;
 import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddressResolver;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -22,10 +26,14 @@ import reactor.core.publisher.Mono;
 /**
  * 라우트 하나에서 1분에 받는 요청 수를 IP나 회원마다 센다 (gateway 준비 문서 6장). 넘으면 429 RATE_LIMITED.
  * 라우트에 {@code RateLimit=ip,10} 또는 {@code RateLimit=user,20}으로 붙인다. 회원 토큰이 없으면 IP로 센다.
- * 세는 곳은 Valkey라 gateway 파드가 여러 개여도 같이 센다. Valkey가 답하지 않으면 503이다.
+ * 세는 곳은 Valkey라 gateway 파드가 여러 개여도 같이 센다.
+ * Valkey가 답하지 않으면 세지 않고 통과시킨다. 약관, 아이디 확인 같은 공개 주소가 Valkey 때문에 멈추지 않게 하려는 것이고,
+ * 회원 주소는 세션 확인(SessionCheck)이 Valkey 장애 때 503으로 막는다.
  */
 @Component
 public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<RateLimitGatewayFilterFactory.Config> {
+
+    private static final Logger log = LoggerFactory.getLogger(RateLimitGatewayFilterFactory.class);
 
     private static final Duration WINDOW = Duration.ofMinutes(1);
 
@@ -63,7 +71,11 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
     // 분마다 새 키를 쓰므로, 유지 시간을 못 걸어도 다음 분에는 다시 0부터 센다.
     private Mono<Long> count(String key) {
         return valkey.opsForValue().increment(key)
-                .flatMap(n -> n == 1 ? valkey.expire(key, WINDOW).thenReturn(n) : Mono.just(n));
+                .flatMap(n -> n == 1 ? valkey.expire(key, WINDOW).thenReturn(n) : Mono.just(n))
+                .onErrorResume(DataAccessException.class, e -> {
+                    log.warn("요청 수를 세지 못해 통과시킴 cause={}", e.toString());
+                    return Mono.just(0L);
+                });
     }
 
     public static class Config {

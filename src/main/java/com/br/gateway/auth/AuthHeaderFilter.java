@@ -12,6 +12,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
+import com.br.gateway.trace.AccessLogFilter;
+
 import reactor.core.publisher.Mono;
 
 /**
@@ -26,6 +28,7 @@ public class AuthHeaderFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         return exchange.getPrincipal()
+                .doOnNext(principal -> AccessLogFilter.recordUser(exchange, principal))
                 .filter(JwtAuthenticationToken.class::isInstance)
                 .map(principal -> Optional.of(((JwtAuthenticationToken) principal).getToken()))
                 .defaultIfEmpty(Optional.empty())

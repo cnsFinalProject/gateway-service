@@ -50,7 +50,9 @@ class SessionStoreDownTest {
 
     @Test
     void 공개_주소와_상태_확인은_답한다() {
+        // 요청 수 제한은 Valkey가 답하지 않으면 세지 않고 통과시킨다.
         client().get().uri("/api/v1/terms").exchange().expectStatus().isOk();
+        client().post().uri("/api/v1/auth/login").exchange().expectStatus().isOk();
         client().get().uri("/actuator/health").exchange().expectStatus().isOk();
     }
 

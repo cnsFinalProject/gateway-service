@@ -68,6 +68,8 @@ class SpecApiTest {
     @Value("${local.server.port}")
     int port;
 
+    static int calls;
+
     @ParameterizedTest(name = "{0} {2} {3} ({4}) -> {1}")
     @MethodSource("specApis")
     void 명세의_API는_등급대로_통과하고_담당_서비스로_간다(String apiId, String service, String method, String path, String access) {
@@ -79,8 +81,8 @@ class SpecApiTest {
                     // 앱이 보낸 사용자 헤더는 믿지 않는다.
                     .header("X-User-Id", "999")
                     .header("X-Signup-Id", "999")
-                    // 요청 수 제한(1분에 10번)에 걸리지 않게 API마다 다른 IP로 부른다.
-                    .header("X-Forwarded-For", "10.9.0." + (Math.floorMod(apiId.hashCode(), 250) + 1));
+                    // 요청 수 제한(1분에 10번)에 걸리지 않게 요청마다 다른 IP로 부른다.
+                    .header("X-Forwarded-For", "10.9." + (calls / 250) + "." + (calls++ % 250 + 1));
             String bearer = TestTokens.of(token);
             if (bearer != null) {
                 request = request.header("Authorization", "Bearer " + bearer);

@@ -21,6 +21,7 @@ import org.springframework.web.server.WebExceptionHandler;
 
 import com.br.common.error.CommonErrorCode;
 import com.br.common.error.ErrorCode;
+import com.br.gateway.trace.AccessLogFilter;
 import com.br.gateway.trace.TraceIdFilter;
 
 import reactor.core.publisher.Mono;
@@ -47,7 +48,7 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
         ErrorCode code = classify(ex);
         String traceId = TraceIdFilter.traceIdOf(exchange);
         String method = exchange.getRequest().getMethod().name();
-        String path = exchange.getRequest().getPath().value();
+        String path = AccessLogFilter.safePath(exchange.getRequest().getPath().value());
         if (code == CommonErrorCode.INTERNAL_ERROR) {
             log.error("{} {} -> {} traceId={}", method, path, code, traceId, ex);
         } else {
