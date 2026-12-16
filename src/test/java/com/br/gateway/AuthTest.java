@@ -1,0 +1,145 @@
+package com.br.gateway;
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+import com.br.gateway.support.FakeServices;
+import com.br.gateway.support.TestTokens;
+
+/** 토큰이 틀리거나 만료됐을 때와 서비스로 넘기는 헤더를 본다. 등급별 통과와 거절은 SpecApiTest가 본다. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class AuthTest {
+
+    static final FakeServices services =
+            FakeServices.start("user", "contract", "document", "trade", "notification", "admin", "ai");
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        services.register(registry);
+        TestTokens.register(registry);
+    }
+
+    @AfterAll
+    static void stopServices() {
+        services.close();
+    }
+
+    @Value("${local.server.port}")
+    int port;
+
+    @Test
+    void 만료된_토큰은_401_TOKEN_EXPIRED() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.expired("USER"))
+                .exchange()
+                .expectStatus().isEqualTo(401)
+                .expectBody().jsonPath("$.code").isEqualTo("TOKEN_EXPIRED");
+    }
+
+    @Test
+    void 다른_키로_서명한_토큰은_401_UNAUTHENTICATED() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.signedByOtherKey("USER"))
+                .exchange()
+                .expectStatus().isEqualTo(401)
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+    }
+
+    @Test
+    void 토큰_종류가_없는_토큰은_401_UNAUTHENTICATED() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.withoutTyp())
+                .exchange()
+                .expectStatus().isEqualTo(401)
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+    }
+
+    @Test
+    void 공개_주소는_만료되거나_틀린_토큰을_실어도_확인하지_않는다() {
+        client().post().uri("/api/v1/auth/token/refresh")
+                .header("Authorization", "Bearer " + TestTokens.expired("USER"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().doesNotExist("X-Fake-Seen-X-User-Id");
+        client().post().uri("/api/v1/auth/login")
+                .header("Authorization", "Bearer not-a-token")
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void 선택_주소에_틀린_토큰을_실으면_401() {
+        client().post().uri("/api/v1/auth/identity-verifications")
+                .header("Authorization", "Bearer " + TestTokens.signedByOtherKey("USER"))
+                .exchange()
+                .expectStatus().isEqualTo(401)
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+    }
+
+    @Test
+    void 가입_전용_토큰으로_회원_주소를_부르면_남은_단계를_알려_준다() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.of("ONBOARDING"))
+                .exchange()
+                .expectStatus().isEqualTo(403)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("ONBOARDING_INCOMPLETE")
+                .jsonPath("$.details.nextStep").isEqualTo("ACCOUNT")
+                .jsonPath("$.traceId").isNotEmpty();
+    }
+
+    @Test
+    void 회원_토큰이면_회원_번호_역할_세션_번호를_붙이고_기기_번호는_그대로_넘긴다() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.of("USER"))
+                .header("X-User-Role", "ADMIN")
+                .header("X-Session-Id", "forged")
+                .header("X-Device-Id", "device-1")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Fake-Seen-X-User-Id", TestTokens.USER_ID)
+                .expectHeader().valueEquals("X-Fake-Seen-X-User-Role", "USER")
+                .expectHeader().valueEquals("X-Fake-Seen-X-Session-Id", TestTokens.SESSION_ID)
+                .expectHeader().valueEquals("X-Fake-Seen-X-Device-Id", "device-1");
+    }
+
+    @Test
+    void 관리자_토큰이면_역할은_ADMIN이고_세션_번호는_없다() {
+        client().get().uri("/api/v1/admin/members")
+                .header("Authorization", "Bearer " + TestTokens.of("ADMIN"))
+                .header("X-Session-Id", "forged")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Fake-Seen-X-User-Role", "ADMIN")
+                .expectHeader().doesNotExist("X-Fake-Seen-X-Session-Id");
+    }
+
+    @Test
+    void 토큰_없이_표에_없는_주소를_부르면_401이고_서비스로_가지_않는다() {
+        client().get().uri("/api/v1/internal/users/7/summary")
+                .exchange()
+                .expectStatus().isEqualTo(401)
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+    }
+
+    @Test
+    void 상태_확인_주소는_토큰_없이_답한다() {
+        client().get().uri("/actuator/health")
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    private WebTestClient client() {
+        return WebTestClient.bindToServer()
+                .baseUrl("http://localhost:" + port)
+                .responseTimeout(Duration.ofSeconds(10))
+                .build();
+    }
+}

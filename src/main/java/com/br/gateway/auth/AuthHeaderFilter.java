@@ -1,0 +1,58 @@
+package com.br.gateway.auth;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+
+import reactor.core.publisher.Mono;
+
+/**
+ * 서비스로 넘기기 직전에 앱이 보낸 사용자 헤더를 지우고, 확인한 토큰에서 꺼낸 값을 붙인다 (gateway 준비 문서 3장 헤더 표).
+ * 서비스는 토큰을 다시 열지 않고 이 헤더를 믿는다. X-Device-Id는 앱이 보낸 값 그대로 넘긴다.
+ */
+@Component
+public class AuthHeaderFilter implements GlobalFilter, Ordered {
+
+    static final List<String> FROM_TOKEN = List.of("X-User-Id", "X-User-Role", "X-Session-Id", "X-Signup-Id");
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        return exchange.getPrincipal()
+                .filter(JwtAuthenticationToken.class::isInstance)
+                .map(principal -> Optional.of(((JwtAuthenticationToken) principal).getToken()))
+                .defaultIfEmpty(Optional.empty())
+                .flatMap(jwt -> chain.filter(exchange.mutate()
+                        .request(request -> request.headers(headers -> {
+                            FROM_TOKEN.forEach(headers::remove);
+                            jwt.ifPresent(token -> put(headers, token));
+                        }))
+                        .build()));
+    }
+
+    private static void put(HttpHeaders headers, Jwt token) {
+        String typ = token.getClaimAsString("typ");
+        if ("SIGNUP".equals(typ)) {
+            headers.set("X-Signup-Id", token.getSubject());
+            return;
+        }
+        headers.set("X-User-Id", token.getSubject());
+        headers.set("X-User-Role", "ADMIN".equals(typ) ? "ADMIN" : "USER");
+        String sid = token.getClaimAsString("sid");
+        if (sid != null) {
+            headers.set("X-Session-Id", sid);
+        }
+    }
+
+    @Override
+    public int getOrder() {
+        return 0;
+    }
+}

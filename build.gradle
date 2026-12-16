@@ -27,6 +27,7 @@ dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-actuator'
   // 오류 코드와 오류 응답 모양. common-web은 MVC용이라 쓰지 않는다.
   implementation 'com.github.cnsFinalProject.common:common-core:v0.2.0'
+  implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 
   testImplementation 'org.springframework.boot:spring-boot-starter-test'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

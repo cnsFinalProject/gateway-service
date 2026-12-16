@@ -52,7 +52,18 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
             log.warn("{} {} -> {} traceId={} cause={}", method, path, code, traceId, ex.toString());
         }
 
-        byte[] body = toJson(code, traceId).getBytes(StandardCharsets.UTF_8);
+        return write(exchange, code);
+    }
+
+    /** 오류 응답을 쓴다. 토큰과 접근 등급에서 막힌 응답(auth 패키지)도 이 모양을 쓴다. */
+    public static Mono<Void> write(ServerWebExchange exchange, ErrorCode code) {
+        return write(exchange, code, "{}");
+    }
+
+    /** details는 응답 본문에 그대로 넣는 JSON 객체다. 예: {"nextStep":"ACCOUNT"} */
+    public static Mono<Void> write(ServerWebExchange exchange, ErrorCode code, String detailsJson) {
+        ServerHttpResponse response = exchange.getResponse();
+        byte[] body = toJson(code, detailsJson, TraceIdFilter.traceIdOf(exchange)).getBytes(StandardCharsets.UTF_8);
         response.setStatusCode(code.status());
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         response.getHeaders().setContentLength(body.length);
@@ -98,10 +109,10 @@ public class GatewayExceptionHandler implements WebExceptionHandler {
         return false;
     }
 
-    private static String toJson(ErrorCode code, String traceId) {
+    private static String toJson(ErrorCode code, String detailsJson, String traceId) {
         return "{\"code\":\"" + escape(code.name())
                 + "\",\"message\":\"" + escape(code.message())
-                + "\",\"fieldErrors\":[],\"details\":{},\"traceId\":"
+                + "\",\"fieldErrors\":[],\"details\":" + detailsJson + ",\"traceId\":"
                 + (traceId == null ? "null" : "\"" + escape(traceId) + "\"")
                 + "}";
     }

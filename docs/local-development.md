@@ -29,10 +29,11 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다.
 | `ADMIN_URL` | `http://localhost:8085` |
 | `DOCUMENT_URL` | `http://localhost:8086` |
 | `AI_URL` | `http://localhost:8087` |
+| `JWT_PUBLIC_KEY_LOCATION` | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:./jwt-public.pem` |
 
 환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지는 저장소에 Dockerfile을 두지 않고 팀 공통 Java 이미지(infrastructure 저장소 `docker/java`)로 만들며, 포트는 기본값 8080입니다.
 
-서비스는 `/api/v1`이 붙은 주소를 그대로 받습니다. 표에 없는 메서드와 경로, `/internal/**`은 gateway가 404로 답합니다. 꺼진 서비스나 응답 제한 시간(기본 10초)을 넘긴 요청은 503 `UPSTREAM_UNAVAILABLE`입니다.
+서비스는 `/api/v1`이 붙은 주소를 그대로 받습니다. 표에 없는 메서드와 경로, `/internal/**`은 서비스로 넘기지 않습니다. 회원 토큰을 실었으면 404, 토큰이 없으면 401입니다. 꺼진 서비스나 응답 제한 시간(기본 10초)을 넘긴 요청은 503 `UPSTREAM_UNAVAILABLE`입니다.
 
 ## 테스트
 
@@ -40,7 +41,8 @@ macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다.
 .\gradlew.bat test
 ```
 
-- `RoutingTest`: `src/test/resources/spec-apis.csv`(API 명세서 API 목록)의 모든 API가 담당 서비스로 가는지 가짜 서비스로 확인합니다. 명세에 API가 늘거나 바뀌면 이 파일과 `application.yaml`을 같이 고칩니다.
+- `SpecApiTest`: `src/test/resources/spec-apis.csv`(API 명세서 API 목록과 접근 등급)의 모든 API를 토큰 없음과 토큰 4종으로 불러, 등급대로 통과하거나 막히는지와 통과하면 담당 서비스로 가는지 가짜 서비스로 확인합니다. 명세에 API가 늘거나 바뀌면 이 파일, `application.yaml`, 회원이 아닌 등급이면 `SecurityConfig`를 같이 고칩니다.
+- `AuthTest`: 만료되거나 틀린 토큰, 공개 주소의 토큰 무시, 서비스로 넘기는 사용자 헤더를 확인합니다. 테스트 토큰은 실행할 때마다 새 키로 만듭니다.
 - `ErrorResponseTest`: gateway가 만드는 404, 503 응답 모양과 traceId 처리를 확인합니다.
 
 ## 배포

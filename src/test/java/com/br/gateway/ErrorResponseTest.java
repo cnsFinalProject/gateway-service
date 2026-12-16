@@ -16,8 +16,9 @@ import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import com.br.gateway.support.FakeServices;
+import com.br.gateway.support.TestTokens;
 
-/** gateway가 직접 만드는 오류(404, 503)의 모양과 traceId 처리를 본다. */
+/** gateway가 직접 만드는 오류(404, 503)의 모양과 traceId 처리를 본다. 요청은 모두 회원 토큰을 싣는다. */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.cloud.gateway.server.webflux.httpclient.response-timeout=1s")
@@ -31,6 +32,7 @@ class ErrorResponseTest {
     @DynamicPropertySource
     static void serviceUrls(DynamicPropertyRegistry registry) {
         services.register(registry);
+        TestTokens.register(registry);
     }
 
     @AfterAll
@@ -131,6 +133,7 @@ class ErrorResponseTest {
         return WebTestClient.bindToServer()
                 .baseUrl("http://localhost:" + port)
                 .responseTimeout(Duration.ofSeconds(10))
+                .defaultHeader("Authorization", "Bearer " + TestTokens.of("USER"))
                 .build();
     }
 }
