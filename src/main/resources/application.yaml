@@ -8,6 +8,12 @@ spring:
     resources:
       # 정적 파일을 내주지 않는다. 표에 없는 주소가 정적 파일 처리기로 가지 않고 바로 404가 된다.
       add-mappings: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # user가 토큰 서명에 쓴 키의 공개 키(PEM) 위치. 예: file:/run/secrets/jwt-public.pem (RS256, 정할 것 2)
+          public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
   cloud:
     gateway:
       server:
@@ -16,8 +22,7 @@ spring:
             # 연결 2초, 기본 응답 10초 (가안)
             connect-timeout: 2000
             response-timeout: 10s
-          # 라우트 metadata.access는 접근 등급이다. 2단계에서 토큰 확인 필터가 읽는다.
-          # PUBLIC, OPTIONAL, SIGNUP, ONBOARDING_ONLY, ONBOARDING_OR_MEMBER, MEMBER, ADMIN
+          # 접근 등급은 여기 적지 않고 SecurityConfig에 둔다.
           # 표에 없는 메서드와 경로의 조합, /internal/** 은 라우트가 없으므로 404가 된다.
           routes:
             # user
@@ -26,32 +31,24 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/v1/auth/login-ids/{loginId}/availability,/api/v1/terms
-              metadata:
-                access: PUBLIC
 
             - id: user-public-post
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/signup,/api/v1/auth/login,/api/v1/auth/token/refresh,/api/v1/auth/kakao/login,/api/v1/auth/find-login-id,/api/v1/auth/password/reset
-              metadata:
-                access: PUBLIC
 
             - id: user-optional-post
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/identity-verifications
-              metadata:
-                access: OPTIONAL
 
             - id: user-signup-put
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/terms-agreements
-              metadata:
-                access: SIGNUP
 
             - id: user-signup-post
               uri: ${USER_URL:http://localhost:8081}
@@ -59,7 +56,6 @@ spring:
                 - Method=POST
                 - Path=/api/v1/me/identity
               metadata:
-                access: SIGNUP
                 # 포트원 조회 제한이 10초라 기본값보다 길게 둔다 (가안, 정할 것 9)
                 response-timeout: 15000
 
@@ -68,48 +64,36 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/v1/me,/api/v1/me/accounts/candidates
-              metadata:
-                access: ONBOARDING_OR_MEMBER
 
             - id: user-onboarding-or-member-post
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=POST
                 - Path=/api/v1/auth/logout
-              metadata:
-                access: ONBOARDING_OR_MEMBER
 
             - id: user-onboarding-only-put
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/pin
-              metadata:
-                access: ONBOARDING_ONLY
 
             - id: user-member-put
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/primary-account,/api/v1/me/password
-              metadata:
-                access: MEMBER
 
             - id: user-member-post
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=POST
                 - Path=/api/v1/me/pin/approvals,/api/v1/me/pin/reset,/api/v1/me/social/kakao,/api/v1/me/withdrawal,/api/v1/me/password/verifications
-              metadata:
-                access: MEMBER
 
             - id: user-member-patch
               uri: ${USER_URL:http://localhost:8081}
               predicates:
                 - Method=PATCH
-                - Path=/api/v1/me/phone,/api/v1/me/pin
-              metadata:
-                access: MEMBER
+                - Path=/api/v1/me/pin
 
             # contract
             - id: contract-member-get
@@ -117,16 +101,12 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/v1/me/contracts,/api/v1/contracts/{contractId},/api/v1/contracts/{contractId}/timeline,/api/v1/join/invitee,/api/v1/contracts/{contractId}/invite,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/changes,/api/v1/change-batches/{batchId}
-              metadata:
-                access: MEMBER
 
             - id: contract-member-post
               uri: ${CONTRACT_URL:http://localhost:8082}
               predicates:
                 - Method=POST
                 - Path=/api/v1/join,/api/v1/join/{token},/api/v1/contracts/{contractId}/qr,/api/v1/contracts/{contractId}/confirm,/api/v1/contracts/{contractId}/approve,/api/v1/contracts/{contractId}/reject,/api/v1/contracts/{contractId}/cancel,/api/v1/contracts/{contractId}/invite/accept,/api/v1/contracts/{contractId}/invite/decline,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/offers/{offerId}/withdraw,/api/v1/contracts/{contractId}/agree,/api/v1/contracts/{contractId}/end,/api/v1/contracts/{contractId}/safety-check,/api/v1/contracts/{contractId}/reopen,/api/v1/contracts/{contractId}/sign,/api/v1/contracts/{contractId}/disburse,/api/v1/contracts/{contractId}/cancel-requests,/api/v1/cancel-requests/{requestId}/accept,/api/v1/cancel-requests/{requestId}/reject,/api/v1/cancel-requests/{requestId}/withdraw,/api/v1/contracts/{contractId}/changes,/api/v1/changes/{changeId}/withdraw,/api/v1/changes/{changeId}/accept,/api/v1/changes/{changeId}/reject,/api/v1/changes/{changeId}/accept-cancel,/api/v1/change-batches,/api/v1/change-batches/{batchId}/cancel
-              metadata:
-                access: MEMBER
 
             # document
             - id: document-member-get
@@ -134,25 +114,19 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/v1/contracts/{contractId}/document,/api/v1/contracts/{contractId}/documents,/api/v1/documents/{documentId},/api/v1/documents/{documentId}/integrity
-              metadata:
-                access: MEMBER
 
             # trade
-            - id: trade-member-get
+            - id: trade-get
               uri: ${TRADE_URL:http://localhost:8083}
               predicates:
                 - Method=GET
-                - Path=/api/v1/me/summary,/api/v1/me/calendar,/api/v1/contracts/{contractId}/installments,/api/v1/transfers/{transferId},/api/v1/contracts/{contractId}/transfers,/api/v1/contracts/{contractId}/overdue-notes
-              metadata:
-                access: MEMBER
+                - Path=/api/v1/me/summary,/api/v1/me/calendar,/api/v1/contracts/{contractId}/installments,/api/v1/transfers/{transferId},/api/v1/contracts/{contractId}/transfers,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/transfer-requests/{requestNo},/api/v1/openbanking/callback
 
-            - id: trade-member-post
+            - id: trade-post
               uri: ${TRADE_URL:http://localhost:8083}
               predicates:
                 - Method=POST
-                - Path=/api/v1/installments/{installmentId}/repay,/api/v1/bank-maintenance-alerts,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/overdue-notes/{noteId}/answer
-              metadata:
-                access: MEMBER
+                - Path=/api/v1/installments/{installmentId}/repay,/api/v1/bank-maintenance-alerts,/api/v1/contracts/{contractId}/overdue-notes,/api/v1/overdue-notes/{noteId}/answer,/api/v1/openbanking/registrations
 
             # notification
             - id: notification-member-get
@@ -160,40 +134,30 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/v1/me/inbox,/api/v1/me/inbox/unread-count,/api/v1/me/alert-settings
-              metadata:
-                access: MEMBER
 
             - id: notification-member-patch
               uri: ${NOTIFICATION_URL:http://localhost:8084}
               predicates:
                 - Method=PATCH
                 - Path=/api/v1/me/inbox/{notificationId}/read
-              metadata:
-                access: MEMBER
 
             - id: notification-member-post
               uri: ${NOTIFICATION_URL:http://localhost:8084}
               predicates:
                 - Method=POST
                 - Path=/api/v1/me/inbox/read-all
-              metadata:
-                access: MEMBER
 
             - id: notification-member-put
               uri: ${NOTIFICATION_URL:http://localhost:8084}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/me/alert-settings,/api/v1/me/device-token
-              metadata:
-                access: MEMBER
 
             - id: notification-member-delete
               uri: ${NOTIFICATION_URL:http://localhost:8084}
               predicates:
                 - Method=DELETE
                 - Path=/api/v1/me/device-token
-              metadata:
-                access: MEMBER
 
             # STOMP 연결. /api/v1 없이 넘기고 토큰은 notification이 CONNECT 때 확인한다 (4단계에서 확인)
             - id: notification-ws
@@ -201,8 +165,6 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/ws
-              metadata:
-                access: PUBLIC
 
             # admin
             - id: admin-public-post
@@ -210,16 +172,12 @@ spring:
               predicates:
                 - Method=POST
                 - Path=/api/v1/admin/auth/login
-              metadata:
-                access: PUBLIC
 
             - id: admin-admin-get
               uri: ${ADMIN_URL:http://localhost:8085}
               predicates:
                 - Method=GET
                 - Path=/api/v1/admin/dashboard,/api/v1/admin/members,/api/v1/admin/contracts,/api/v1/admin/transfers,/api/v1/admin/issues,/api/v1/admin/audit-logs,/api/v1/admin/services/health
-              metadata:
-                access: ADMIN
 
             # ai (가안)
             - id: ai-member-get
@@ -227,32 +185,24 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/v1/assistant/settings,/api/v1/assistant/runs/latest,/api/v1/assistant/memories
-              metadata:
-                access: MEMBER
 
             - id: ai-member-put
               uri: ${AI_URL:http://localhost:8087}
               predicates:
                 - Method=PUT
                 - Path=/api/v1/assistant/settings,/api/v1/assistant/memories/{memoryId}
-              metadata:
-                access: MEMBER
 
             - id: ai-member-post
               uri: ${AI_URL:http://localhost:8087}
               predicates:
                 - Method=POST
                 - Path=/api/v1/assistant/runs,/api/v1/assistant/runs/{runId}/answer,/api/v1/assistant/runs/{runId}/stop,/api/v1/assistant/drafts/{draftId}/discard,/api/v1/assistant/drafts/{draftId}/revise
-              metadata:
-                access: MEMBER
 
             - id: ai-member-delete
               uri: ${AI_URL:http://localhost:8087}
               predicates:
                 - Method=DELETE
                 - Path=/api/v1/assistant/memories/{memoryId}
-              metadata:
-                access: MEMBER
 
 management:
   endpoints:

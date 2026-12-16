@@ -19,10 +19,12 @@ import com.sun.net.httpserver.HttpServer;
 /**
  * 테스트용 가짜 서비스. 서비스마다 빈 포트에 작은 HTTP 서버를 띄우고, 받은 요청을 응답 헤더로 되돌려 준다.
  * X-Fake-Service: 받은 서비스 이름, X-Fake-Method, X-Fake-Path: 받은 메서드와 경로,
- * X-Fake-Seen-Trace-Id: gateway가 넘겨준 X-Trace-Id.
+ * X-Fake-Seen-Trace-Id: gateway가 넘겨준 X-Trace-Id, X-Fake-Seen-X-User-Id 같은 X-Fake-Seen-<헤더>: gateway가 넘겨준 사용자 헤더.
  * 요청 헤더 X-Test-Status로 응답 상태를, X-Test-Delay-Ms로 응답 지연을 정할 수 있다.
  */
 public final class FakeServices implements AutoCloseable {
+
+    private static final String[] SEEN_HEADERS = {"X-User-Id", "X-User-Role", "X-Session-Id", "X-Signup-Id", "X-Device-Id"};
 
     private final Map<String, HttpServer> servers = new LinkedHashMap<>();
     private final Map<String, String> urls = new LinkedHashMap<>();
@@ -92,6 +94,12 @@ public final class FakeServices implements AutoCloseable {
             String traceId = exchange.getRequestHeaders().getFirst("X-Trace-Id");
             if (traceId != null) {
                 headers.set("X-Fake-Seen-Trace-Id", traceId);
+            }
+            for (String seen : SEEN_HEADERS) {
+                String value = exchange.getRequestHeaders().getFirst(seen);
+                if (value != null) {
+                    headers.set("X-Fake-Seen-" + seen, value);
+                }
             }
             // 서비스가 자기 traceId를 실어 보내는 경우. gateway가 자기 값으로 덮어써야 한다.
             headers.set("X-Trace-Id", "from-" + name);
