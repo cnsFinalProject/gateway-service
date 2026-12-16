@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.context.annotation.Bean;
@@ -15,7 +16,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -46,10 +53,10 @@ import reactor.core.publisher.Mono;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
-    /** 접근 등급과 통과하는 토큰 종류(typ 클레임). 토큰 종류가 없으면 토큰 없이 통과한다. */
+    /** 접근 등급과 통과하는 토큰 종류(typ 클레임). 토큰 종류가 없으면 토큰 없이 통과한다. OPTIONAL은 토큰이 없어도 통과한다. */
     enum Access {
         PUBLIC,
-        OPTIONAL,
+        OPTIONAL("USER"),
         SIGNUP("SIGNUP"),
         ONBOARDING_ONLY("ONBOARDING"),
         ONBOARDING_OR_MEMBER("ONBOARDING", "USER"),
@@ -91,6 +98,19 @@ public class SecurityConfig {
     }
 
     private static final Set<String> SESSION_TOKENS = Set.of("ONBOARDING", "USER", "ADMIN");
+    private static final Set<String> TOKEN_TYPES = Set.of("SIGNUP", "ONBOARDING", "USER", "ADMIN");
+
+    /**
+     * user가 발급하는 토큰에 꼭 있어야 하는 클레임. Boot가 기본 검증기(서명, 만료)에 더한다.
+     * Spring은 exp가 아예 없는 토큰을 통과시키므로 여기서 막는다. 하나라도 틀리면 401 UNAUTHENTICATED다.
+     */
+    @Bean
+    OAuth2TokenValidator<Jwt> requiredClaims() {
+        return new DelegatingOAuth2TokenValidator<>(
+                new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
+                new JwtClaimValidator<Object>(JwtClaimNames.SUB, sub -> sub instanceof String s && !s.isBlank()),
+                new JwtClaimValidator<Object>("typ", TOKEN_TYPES::contains));
+    }
 
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
@@ -127,6 +147,13 @@ public class SecurityConfig {
                         var spec = auth.matchers(matchers.toArray(ServerWebExchangeMatcher[]::new));
                         if (access.tokens.length == 0) {
                             spec.permitAll();
+                        } else if (access == Access.OPTIONAL) {
+                            // 토큰이 없으면 통과하고, 실었으면 그 종류여야 한다.
+                            spec.access((authentication, context) -> authentication
+                                    .map(a -> !(a instanceof JwtAuthenticationToken)
+                                            || List.of(access.tokens).contains(typOf(a)))
+                                    .defaultIfEmpty(true)
+                                    .map(AuthorizationDecision::new));
                         } else {
                             spec.hasAnyAuthority(access.tokens);
                         }

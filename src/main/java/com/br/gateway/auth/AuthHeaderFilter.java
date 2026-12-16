@@ -37,6 +37,7 @@ public class AuthHeaderFilter implements GlobalFilter, Ordered {
                         .build()));
     }
 
+    /** typ은 네 가지 중 하나이고 sub는 비어 있지 않다(SecurityConfig.requiredClaims가 먼저 막는다). */
     private static void put(HttpHeaders headers, Jwt token) {
         String typ = token.getClaimAsString("typ");
         if ("SIGNUP".equals(typ)) {

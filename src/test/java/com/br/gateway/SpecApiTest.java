@@ -42,7 +42,7 @@ class SpecApiTest {
     // 등급마다 통과하는 토큰 (gateway 준비 문서 3장)
     static final Map<String, List<String>> ALLOWED = Map.of(
             "PUBLIC", TOKENS,
-            "OPTIONAL", TOKENS,
+            "OPTIONAL", List.of("NONE", "USER"),
             "SIGNUP", List.of("SIGNUP"),
             "ONBOARDING_ONLY", List.of("ONBOARDING"),
             "ONBOARDING_OR_MEMBER", List.of("ONBOARDING", "USER"),

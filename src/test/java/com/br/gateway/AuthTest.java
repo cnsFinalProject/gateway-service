@@ -1,6 +1,7 @@
 package com.br.gateway;
 
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,35 @@ class AuthTest {
                 .exchange()
                 .expectStatus().isEqualTo(401)
                 .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+    }
+
+    @Test
+    void 만료_시각이나_sub가_없거나_모르는_종류의_토큰은_401이고_서비스로_가지_않는다() {
+        for (String token : List.of(TestTokens.withoutExp("USER"), TestTokens.withoutSub("USER"), TestTokens.of("ROOT"))) {
+            for (String uri : List.of("/api/v1/me/contracts", "/api/v1/auth/identity-verifications")) {
+                client().post().uri(uri)
+                        .header("Authorization", "Bearer " + token)
+                        .exchange()
+                        .expectStatus().isEqualTo(401)
+                        .expectHeader().doesNotExist("X-Fake-Service")
+                        .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+            }
+        }
+    }
+
+    @Test
+    void 선택_주소는_토큰이_없으면_사용자_헤더_없이_넘기고_회원_토큰이면_붙인다() {
+        client().post().uri("/api/v1/auth/identity-verifications")
+                .header("X-User-Id", "999")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().doesNotExist("X-Fake-Seen-X-User-Id");
+        client().post().uri("/api/v1/auth/identity-verifications")
+                .header("Authorization", "Bearer " + TestTokens.of("USER"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Fake-Seen-X-User-Id", TestTokens.USER_ID)
+                .expectHeader().valueEquals("X-Fake-Seen-X-User-Role", "USER");
     }
 
     @Test

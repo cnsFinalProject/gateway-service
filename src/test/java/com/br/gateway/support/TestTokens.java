@@ -61,6 +61,16 @@ public final class TestTokens {
                 .subject(USER_ID).expirationTime(Date.from(Instant.now().plusSeconds(600))).build());
     }
 
+    public static String withoutExp(String typ) {
+        return sign(KEYS.getPrivate(), new JWTClaimsSet.Builder(claims(typ, Instant.now().plusSeconds(600)))
+                .expirationTime(null).build());
+    }
+
+    public static String withoutSub(String typ) {
+        return sign(KEYS.getPrivate(), new JWTClaimsSet.Builder(claims(typ, Instant.now().plusSeconds(600)))
+                .subject(null).build());
+    }
+
     private static JWTClaimsSet claims(String typ, Instant expiresAt) {
         JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
                 .subject("SIGNUP".equals(typ) ? SIGNUP_ID : USER_ID)
