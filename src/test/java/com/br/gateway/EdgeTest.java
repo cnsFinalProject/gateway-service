@@ -1,6 +1,7 @@
 package com.br.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.time.Duration;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -34,9 +36,10 @@ class EdgeTest {
     static final FakeServices services =
             FakeServices.start("user", "contract", "document", "trade", "notification", "admin", "ai");
 
-    // notification의 STOMP 자리. 받은 글을 그대로 돌려준다.
+    // notification의 STOMP 자리. 연결 요청에서 받은 X-User-Id를 먼저 보내고, 받은 글을 그대로 돌려준다.
     static final DisposableServer notificationWs = HttpServer.create().host("localhost").port(0)
-            .route(routes -> routes.ws("/ws", (in, out) -> out.sendString(in.receive().asString())))
+            .route(routes -> routes.ws("/ws", (in, out) -> out.sendString(
+                    Mono.just(String.valueOf(in.headers().get("X-User-Id"))).concatWith(in.receive().asString()))))
             .bindNow();
 
     @DynamicPropertySource
@@ -103,15 +106,28 @@ class EdgeTest {
     }
 
     @Test
-    void 앱은_gateway_주소로_웹소켓을_연결해_notification과_주고받는다() {
+    void 앱은_토큰을_실어_gateway_주소로_웹소켓을_연결하고_notification은_확인된_회원_번호를_받는다() {
+        TestValkey.putSession("41", "sess-a");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(TestTokens.token("USER", "41", "sess-a"));
+        headers.set("X-User-Id", "999"); // 앱이 보낸 값은 지워지고 토큰의 값으로 바뀐다
+
         List<String> received = new ArrayList<>();
         new ReactorNettyWebSocketClient()
-                .execute(URI.create("ws://localhost:" + port + "/ws"), session -> session
+                .execute(URI.create("ws://localhost:" + port + "/ws"), headers, session -> session
                         .send(Mono.just(session.textMessage("CONNECT")))
-                        .thenMany(session.receive().take(1).map(WebSocketMessage::getPayloadAsText).doOnNext(received::add))
+                        .thenMany(session.receive().take(2).map(WebSocketMessage::getPayloadAsText).doOnNext(received::add))
                         .then())
                 .block(Duration.ofSeconds(10));
-        assertThat(received).containsExactly("CONNECT");
+        assertThat(received).containsExactly("41", "CONNECT");
+    }
+
+    @Test
+    void 토큰_없이_웹소켓을_연결하면_401() {
+        assertThatThrownBy(() -> new ReactorNettyWebSocketClient()
+                .execute(URI.create("ws://localhost:" + port + "/ws"), session -> session.receive().then())
+                .block(Duration.ofSeconds(10)))
+                .hasMessageContaining("401");
     }
 
     private WebTestClient.ResponseSpec login(String forwardedFor) {
