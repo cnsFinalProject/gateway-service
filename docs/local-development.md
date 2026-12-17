@@ -17,6 +17,8 @@ JWT 공개 키는 `src/main/resources/local/jwt-public.pem`을 씁니다. user�
 | --- | --- | --- |
 | `gateway-service` | 8080 (`SERVER_PORT`로 바꿈) | `GET /actuator/health` |
 
+gateway를 거쳐 서비스까지 닿는지는 `GET /health/<서비스>`로 봅니다(토큰 필요 없음). 예를 들어 `curl http://localhost:8080/health/user`는 user-service의 `/actuator/health`를 그대로 돌려줍니다. 서비스 이름은 `user`, `contract`, `trade`, `notification`, `admin`, `document`, `ai`입니다. 서비스가 꺼져 있거나 주소가 틀리면 503 `UPSTREAM_UNAVAILABLE`이고, IP당 1분에 10번까지 받습니다(가안).
+
 ## 넘겨줄 서비스 주소
 
 라우팅 표는 `src/main/resources/application.yaml`에 있습니다. 서비스 주소는 환경 변수로 받고, 없으면 프로필에 따라 아래 기본값을 씁니다.

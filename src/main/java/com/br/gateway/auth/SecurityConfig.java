@@ -79,7 +79,8 @@ public class SecurityConfig {
                 "/api/v1/auth/login-ids/{loginId}/availability",
                 "/api/v1/terms",
                 "/api/v1/openbanking/callback",
-                "/actuator/health");
+                "/actuator/health",
+                "/health/*");
         rule(Access.PUBLIC, POST,
                 "/api/v1/auth/signup",
                 "/api/v1/auth/login",
