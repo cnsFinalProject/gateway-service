@@ -256,6 +256,71 @@ spring:
                 - Method=DELETE
                 - Path=/api/v1/assistant/memories/{memoryId}
 
+            # 서비스 상태 확인. gateway를 거쳐 서비스까지 닿는지 본다. GET /health/<서비스> → 그 서비스의 /actuator/health
+            # 토큰 없이 열고 IP당 1분에 10번 (가안). 서비스가 꺼져 있으면 503 UPSTREAM_UNAVAILABLE이다.
+            - id: user-health
+              uri: ${USER_URL:http://user-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/user
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
+            - id: contract-health
+              uri: ${CONTRACT_URL:http://contract-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/contract
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
+            - id: trade-health
+              uri: ${TRADE_URL:http://trade-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/trade
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
+            - id: notification-health
+              uri: ${NOTIFICATION_URL:http://notification-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/notification
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
+            - id: admin-health
+              uri: ${ADMIN_URL:http://admin-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/admin
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
+            - id: document-health
+              uri: ${DOCUMENT_URL:http://document-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/document
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
+            - id: ai-health
+              uri: ${AI_URL:http://ai-service:8080}
+              predicates:
+                - Method=GET
+                - Path=/health/ai
+              filters:
+                - SetPath=/actuator/health
+                - RateLimit=ip,10
+
 management:
   endpoints:
     web:
