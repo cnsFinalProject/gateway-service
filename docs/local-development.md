@@ -60,7 +60,7 @@ API 명세 오류 코드 탭의 `RATE_LIMITED` 기준에 따라 공개 API는 �
 테스트는 Testcontainers로 Valkey를 띄우므로 Docker가 켜져 있어야 합니다.
 
 - `SpecApiTest`: `src/test/resources/spec-apis.csv`(API 명세서 API 목록과 접근 등급)의 모든 API를 토큰 없음과 토큰 4종으로 불러, 등급대로 통과하거나 막히는지와 통과하면 담당 서비스로 가는지 가짜 서비스로 확인합니다. 명세에 API가 늘거나 바뀌면 이 파일, `application.yaml`, 회원이 아닌 등급이면 `SecurityConfig`를 같이 고칩니다.
-- `EdgeTest`: 요청 수 제한(IP, 회원), 관리자 웹 CORS 사전 요청, `/ws` 웹소켓 전달을 확인합니다.
+- `EdgeTest`: 요청 수 제한(IP, 회원), 관리자 웹 CORS 사전 요청, `/ws` 웹소켓 연결의 토큰 확인과 전달을 확인합니다.
 - `AccessLogTest`: 요청 로그 한 줄의 내용과, 토큰, 쿼리 값, 경로의 아이디와 QR 값이 남지 않는지 확인합니다.
 - `SessionTest`, `SessionStoreDownTest`: 회원 토큰의 세션을 Valkey와 비교하는 네 경우(같음, 다름, 키 없음, Valkey 장애)를 확인합니다.
 - `AuthTest`: 만료되거나 틀린 토큰, 공개 주소의 토큰 무시, 서비스로 넘기는 사용자 헤더를 확인합니다. 테스트 토큰은 실행할 때마다 새 키로 만듭니다.

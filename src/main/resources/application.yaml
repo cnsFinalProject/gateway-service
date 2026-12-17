@@ -208,7 +208,7 @@ spring:
                 - Method=DELETE
                 - Path=/api/v1/me/device-token
 
-            # STOMP 연결. /api/v1 없이 넘기고 토큰은 notification이 CONNECT 때 확인한다
+            # STOMP 연결. /api/v1 없이 넘긴다. 회원 등급이라 gateway가 연결 요청의 토큰과 세션을 확인하고 X-User-Id를 붙인다
             - id: notification-ws
               uri: ${NOTIFICATION_WS_URL:ws://notification-service:8080}
               predicates:
