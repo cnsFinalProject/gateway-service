@@ -2,16 +2,25 @@
 
 ## 실행
 
-Java 21과 Gradle Wrapper로 저장소 루트에서 실행합니다.
+Java 21과 Gradle Wrapper로 저장소 루트에서 실행합니다. `bootRun`은 `local` 프로필을 기본으로 켜지만, 별도 셸에서는 `infrastructure/local/.env`가 자동으로 읽히지 않으므로 `JWT_PUBLIC_KEY_LOCATION` 환경 변수를 함께 전달합니다.
 
 ```powershell
+# Windows (PowerShell) — infrastructure/local/.env에서 JWT_PUBLIC_KEY_LOCATION을 읽어 실행
+$env:JWT_PUBLIC_KEY_LOCATION = (Select-String -Path ..\..\infrastructure\local\.env -Pattern '^JWT_PUBLIC_KEY_LOCATION=' | ForEach-Object { $_.Line -replace '^JWT_PUBLIC_KEY_LOCATION=', '' }).Trim()
 .\gradlew.bat build
 .\gradlew.bat bootRun
 ```
 
-macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다. `bootRun`은 `local` 프로필을 기본으로 켜므로 인자가 필요 없습니다. IntelliJ에서는 위쪽 실행 설정 목록에서 `gateway local`을 골라 실행합니다(`.run/gateway-local.run.xml`, `local` 프로필이 켜져 있음). 메인 클래스 옆 실행 버튼으로 만든 설정에는 프로필이 없어서 `JWT_PUBLIC_KEY_LOCATION`을 찾지 못하고 멈춥니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
+```bash
+# macOS · Linux (또는 Windows Git Bash)
+export JWT_PUBLIC_KEY_LOCATION="$(sed -n 's/^JWT_PUBLIC_KEY_LOCATION=//p' ../../infrastructure/local/.env | tail -n 1 | tr -d '\r')"
+./gradlew build
+./gradlew bootRun
+```
 
-JWT 공개 키는 저장소에 커밋하지 않고 `infrastructure/local/.env`의 `JWT_PUBLIC_KEY_LOCATION`을 단일 기준으로 사용합니다. `infrastructure/local`에서 `docker compose up -d`(또는 `./dev-up.sh`)를 실행하면 없는 키 쌍과 `.env` 항목이 자동으로 1회 생성됩니다(이미 있으면 유지). IntelliJ 실행 설정(`gateway local`)으로 따로 띄울 때도 `infrastructure/local/.env`의 `JWT_PUBLIC_KEY_LOCATION` 값을 넣어 실행합니다.
+IntelliJ에서는 위쪽 실행 설정 목록에서 `gateway local`을 골라 실행합니다(`.run/gateway-local.run.xml`, `local` 프로필이 켜져 있음). 메인 클래스 옆 실행 버튼으로 만든 설정에는 프로필이 없어서 `JWT_PUBLIC_KEY_LOCATION`을 찾지 못하고 멈춥니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
+
+JWT 공개 키는 저장소에 커밋하지 않고 `infrastructure/local/.env`의 `JWT_PUBLIC_KEY_LOCATION`을 단일 기준으로 사용합니다. `infrastructure/local`에서 `docker compose up -d`(또는 `./dev-up.sh`)를 실행하면 없는 키 쌍과 `.env` 항목이 자동으로 1회 생성됩니다(이미 있으면 유지). IntelliJ 실행 설정(`gateway local`)으로 따로 띄울 때도 `EnvFile` 플러그인으로 `infrastructure/local/.env`를 연결하거나 환경 변수에 `JWT_PUBLIC_KEY_LOCATION` 값을 넣어 실행합니다.
 
 | 서비스 | 로컬 포트 | 상태 확인 |
 | --- | --- | --- |
