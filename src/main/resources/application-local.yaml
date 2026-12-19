@@ -4,7 +4,7 @@
 spring:
   config:
     # 기본 배치(../infrastructure/local/.env)의 JWT_USER_PUBLIC_KEY_LOCATION 등을 bootRun · IntelliJ에서 자동 로드한다
-    import: "optional:file:../infrastructure/local/.env[.properties]"
+    import: "optional:file:../infrastructure/local/.env[.properties][encoding=utf-8]"
 USER_URL: http://localhost:8089
 CONTRACT_URL: http://localhost:8082
 TRADE_URL: http://localhost:8083
