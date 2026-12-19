@@ -1,6 +1,10 @@
 # local 프로필: 내 PC에서 IntelliJ로 띄울 때 쓰는 주소.
 # 기본 설정(application.yaml)의 기본값은 배포 기준(쿠버네티스 Service 이름, TLS Valkey)이다.
 # 환경 변수를 주면 여기 값보다 환경 변수가 먼저다.
+spring:
+  config:
+    # 기본 배치(../infrastructure/local/.env)의 JWT_USER_PUBLIC_KEY_LOCATION 등을 bootRun · IntelliJ에서 자동 로드한다
+    import: "optional:file:../infrastructure/local/.env[.properties]"
 USER_URL: http://localhost:8089
 CONTRACT_URL: http://localhost:8082
 TRADE_URL: http://localhost:8083
@@ -16,4 +20,4 @@ AI_URL: http://localhost:8087
 VALKEY_HOST: localhost
 VALKEY_PASSWORD: ""
 VALKEY_SSL: false
-# JWT_PUBLIC_KEY_LOCATION은 기본값을 두지 않고 infrastructure/local/.env(또는 실행 환경 변수)에서 주입한다.
+# JWT_USER_PUBLIC_KEY_LOCATION은 기본값을 두지 않고 infrastructure/local/.env(또는 실행 환경 변수)에서 주입한다.
