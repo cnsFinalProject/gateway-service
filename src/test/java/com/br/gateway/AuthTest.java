@@ -79,6 +79,39 @@ class AuthTest {
     }
 
     @Test
+    void user_키로는_관리자_토큰을_만들_수_없다() {
+        // iss가 맞으면 typ에서, iss를 꾸미면 서명에서 막힌다.
+        expectUnauthenticated("/api/v1/admin/members", TestTokens.signedByUserKey(TestTokens.USER_ISSUER, "ADMIN"));
+        expectUnauthenticated("/api/v1/admin/members", TestTokens.signedByUserKey(TestTokens.ADMIN_ISSUER, "ADMIN"));
+    }
+
+    @Test
+    void admin_키로는_회원_토큰을_만들_수_없다() {
+        expectUnauthenticated("/api/v1/me/contracts", TestTokens.signedByAdminKey(TestTokens.ADMIN_ISSUER, "USER"));
+        expectUnauthenticated("/api/v1/me/contracts", TestTokens.signedByAdminKey(TestTokens.USER_ISSUER, "USER"));
+    }
+
+    @Test
+    void iss가_없거나_모르는_값이면_401() {
+        expectUnauthenticated("/api/v1/me/contracts", TestTokens.signedByUserKey(null, "USER"));
+        expectUnauthenticated("/api/v1/me/contracts", TestTokens.signedByUserKey("unknown", "USER"));
+    }
+
+    @Test
+    void 로그인_번호가_없는_관리자_토큰은_401() {
+        expectUnauthenticated("/api/v1/admin/members", TestTokens.token("ADMIN", TestTokens.USER_ID, null));
+    }
+
+    private void expectUnauthenticated(String uri, String token) {
+        client().get().uri(uri)
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isEqualTo(401)
+                .expectHeader().doesNotExist("X-Fake-Service")
+                .expectBody().jsonPath("$.code").isEqualTo("UNAUTHENTICATED");
+    }
+
+    @Test
     void 선택_주소는_토큰이_없으면_사용자_헤더_없이_넘기고_회원_토큰이면_붙인다() {
         client().post().uri("/api/v1/auth/identity-verifications")
                 .header("X-User-Id", "999")

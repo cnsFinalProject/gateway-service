@@ -8,12 +8,6 @@ spring:
     resources:
       # 정적 파일을 내주지 않는다. 표에 없는 주소가 정적 파일 처리기로 가지 않고 바로 404가 된다.
       add-mappings: false
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          # user가 토큰 서명에 쓴 키의 공개 키(PEM) 위치. 예: file:/run/secrets/jwt-public.pem (RS256, 정할 것 2)
-          public-key-location: ${JWT_USER_PUBLIC_KEY_LOCATION}
   data:
     redis:
       # 세션 확인용 Valkey. 배포는 ElastiCache(TLS, auth token), 로컬은 infrastructure 저장소 local/compose.yaml의 valkey

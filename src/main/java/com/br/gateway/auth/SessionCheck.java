@@ -11,7 +11,8 @@ import reactor.core.publisher.Mono;
  * 회원 토큰의 세션이 지금 세션인지 Valkey에서 확인한다 (gateway 준비 문서 5장).
  * JWT를 쓰는 상황에서 강제 로그아웃 및 토큰만료 시키기 위해서 Valkey에 JWT 토큰 등록
  * user가 로그인할 때 해시 session:{userId}에 sid, did를 쓰고, 로그아웃, 비밀번호 변경, 재설정, 탈퇴 때 키를 지운다 (가안).
- * 가입 전용 토큰과 관리자 토큰은 확인하지 않는다. 가입 전용 토큰의 세션 검증은 user와 맞춘 뒤에 더한다.
+ * 관리자 토큰은 sid가 있는지만 본다. 로그아웃했는지는 admin-service가 X-Session-Id로 확인한다.
+ * 가입 전용 토큰은 확인하지 않는다. 세션 검증은 user와 맞춘 뒤에 더한다.
  */
 @Component
 public class SessionCheck {
@@ -24,12 +25,16 @@ public class SessionCheck {
 
     /** 통과하면 빈 Mono. 키가 없으면 SessionEndedException, sid가 다르면 SessionReplacedException. */
     public Mono<Void> verify(Jwt token) {
-        if (!"USER".equals(token.getClaimAsString("typ"))) {
+        String typ = token.getClaimAsString("typ");
+        if (!"USER".equals(typ) && !"ADMIN".equals(typ)) {
             return Mono.empty();
         }
         String sid = token.getClaimAsString("sid");
         if (sid == null) {
             return Mono.error(SessionEndedException::new);
+        }
+        if ("ADMIN".equals(typ)) {
+            return Mono.empty();
         }
         return valkey.<String, String>opsForHash().get("session:" + token.getSubject(), "sid")
                 .switchIfEmpty(Mono.error(SessionEndedException::new))

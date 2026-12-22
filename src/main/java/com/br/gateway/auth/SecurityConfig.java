@@ -4,6 +4,7 @@ import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
+import java.security.interfaces.RSAPublicKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -11,23 +12,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerReactiveAuthenticationManagerResolver;
+import org.springframework.security.oauth2.server.resource.authentication.JwtReactiveAuthenticationManager;
 import org.springframework.security.oauth2.server.resource.web.server.authentication.ServerBearerTokenAuthenticationConverter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
@@ -100,22 +104,46 @@ public class SecurityConfig {
     }
 
     private static final Set<String> SESSION_TOKENS = Set.of("ONBOARDING", "USER", "ADMIN");
-    private static final Set<String> TOKEN_TYPES = Set.of("SIGNUP", "ONBOARDING", "USER", "ADMIN");
 
     /**
-     * user가 발급하는 토큰에 꼭 있어야 하는 클레임. Boot가 기본 검증기(서명, 만료)에 더한다.
-     * Spring은 exp가 아예 없는 토큰을 통과시키므로 여기서 막는다. 하나라도 틀리면 401 UNAUTHENTICATED다.
+     * 토큰의 iss로 확인할 공개 키를 고른다. iss는 서명을 확인하기 전에 읽지만 키를 고르는 데만 쓰므로, 꾸며 써도 서명에서 걸린다.
+     * 서비스마다 낼 수 있는 typ을 묶어 두어 user 키로 만든 ADMIN 토큰은 통과하지 못한다. iss가 없거나 모르는 값이면 401이다.
      */
     @Bean
-    OAuth2TokenValidator<Jwt> requiredClaims() {
-        return new DelegatingOAuth2TokenValidator<>(
+    JwtIssuerReactiveAuthenticationManagerResolver tokenManagers(
+            @Value("${JWT_USER_PUBLIC_KEY_LOCATION}") RSAPublicKey userKey,
+            @Value("${JWT_ADMIN_PUBLIC_KEY_LOCATION}") RSAPublicKey adminKey,
+            SessionCheck sessions) {
+        Map<String, ReactiveAuthenticationManager> managers = Map.of(
+                "baroborrow-user", tokenManager(userKey, Set.of("SIGNUP", "ONBOARDING", "USER"), sessions),
+                "baroborrow-admin", tokenManager(adminKey, Set.of("ADMIN"), sessions));
+        return new JwtIssuerReactiveAuthenticationManagerResolver(issuer -> Mono.justOrEmpty(managers.get(issuer)));
+    }
+
+    /** 서명(RS256), 만료, 필수 클레임이 맞으면 세션을 확인하고 typ을 권한으로 바꾼다. */
+    private static ReactiveAuthenticationManager tokenManager(RSAPublicKey key, Set<String> types, SessionCheck sessions) {
+        NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withPublicKey(key).build();
+        // Spring은 exp가 아예 없는 토큰을 통과시키므로 여기서 막는다.
+        decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(
                 new JwtClaimValidator<Object>(JwtClaimNames.EXP, Objects::nonNull),
                 new JwtClaimValidator<Object>(JwtClaimNames.SUB, sub -> sub instanceof String s && !s.isBlank()),
-                new JwtClaimValidator<Object>("typ", TOKEN_TYPES::contains));
+                new JwtClaimValidator<Object>("typ", typ -> typ instanceof String s && types.contains(s)))));
+
+        JwtGrantedAuthoritiesConverter typ = new JwtGrantedAuthoritiesConverter();
+        typ.setAuthoritiesClaimName("typ");
+        typ.setAuthorityPrefix("");
+        JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
+        jwtConverter.setJwtGrantedAuthoritiesConverter(typ);
+
+        JwtReactiveAuthenticationManager manager = new JwtReactiveAuthenticationManager(decoder);
+        manager.setJwtAuthenticationConverter(token -> sessions.verify(token)
+                .then(Mono.fromSupplier(() -> jwtConverter.convert(token))));
+        return manager;
     }
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, SessionCheck sessions) {
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http,
+            JwtIssuerReactiveAuthenticationManagerResolver tokenManagers) {
         ServerAuthenticationEntryPoint unauthenticated = (exchange, e) -> GatewayExceptionHandler.write(exchange,
                 e instanceof SessionCheck.SessionReplacedException ? CommonErrorCode.SESSION_REPLACED
                         : isExpired(e) ? CommonErrorCode.TOKEN_EXPIRED
@@ -135,12 +163,6 @@ public class SecurityConfig {
 
         // 공개 주소에는 앱이 만료된 토큰을 실어 보내도 확인하지 않는다(로그인, 토큰 재발급).
         ServerBearerTokenAuthenticationConverter bearer = new ServerBearerTokenAuthenticationConverter();
-
-        JwtGrantedAuthoritiesConverter typ = new JwtGrantedAuthoritiesConverter();
-        typ.setAuthoritiesClaimName("typ");
-        typ.setAuthorityPrefix("");
-        JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
-        jwtConverter.setJwtGrantedAuthoritiesConverter(typ);
 
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
@@ -171,9 +193,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(rs -> rs
                         .bearerTokenConverter(exchange -> matches(exchange, Access.PUBLIC)
                                 .flatMap(isPublic -> isPublic ? Mono.empty() : bearer.convert(exchange)))
-                        // 서명과 만료가 맞으면 세션을 확인하고 토큰 종류를 권한으로 바꾼다.
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> sessions.verify(token)
-                                .then(Mono.fromSupplier(() -> jwtConverter.convert(token)))))
+                        .authenticationManagerResolver(tokenManagers)
                         .authenticationEntryPoint(unauthenticated)
                         .accessDeniedHandler(denied))
                 .exceptionHandling(ex -> ex
