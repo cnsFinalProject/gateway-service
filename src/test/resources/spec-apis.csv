@@ -1,4 +1,4 @@
-# API 명세서 API 목록 탭 (2026-12-16). apiId,service,method,path(앞에 /api/v1),접근 등급(명세 접근 열을 gateway 준비 문서 3장 등급으로 옮김)
+# API 명세서 API 목록 탭 (v0.6.50, 2026-12-22). apiId,service,method,path(앞에 /api/v1),접근 등급(명세 접근 열을 gateway 준비 문서 3장 등급으로 옮김)
 API-USR-01,user,GET,/auth/login-ids/{loginId}/availability,PUBLIC
 API-USR-02,user,POST,/auth/signup,PUBLIC
 API-USR-03,user,GET,/terms,PUBLIC
@@ -91,6 +91,11 @@ API-ADM-05,admin,GET,/admin/transfers,ADMIN
 API-ADM-06,admin,GET,/admin/issues,ADMIN
 API-ADM-07,admin,GET,/admin/audit-logs,ADMIN
 API-ADM-08,admin,GET,/admin/services/health,ADMIN
+API-ADM-09,admin,POST,/admin/auth/token/refresh,PUBLIC
+API-ADM-10,admin,POST,/admin/auth/logout,ADMIN
+API-ADM-11,admin,GET,/admin/members/{userId},ADMIN
+API-ADM-12,admin,GET,/admin/contracts/{contractId},ADMIN
+API-ADM-13,admin,POST,/admin/transfers/{transferId}/return-retry,ADMIN
 API-AI-01,ai,GET,/assistant/settings,MEMBER
 API-AI-02,ai,PUT,/assistant/settings,MEMBER
 API-AI-03,ai,GET,/assistant/runs/latest,MEMBER
