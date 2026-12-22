@@ -40,7 +40,7 @@ public final class TestTokens {
     }
 
     public static void register(DynamicPropertyRegistry registry) {
-        registry.add("JWT_PUBLIC_KEY_LOCATION", () -> PUBLIC_KEY.toUri().toString());
+        registry.add("JWT_USER_PUBLIC_KEY_LOCATION", () -> PUBLIC_KEY.toUri().toString());
     }
 
     /** typ이 NONE이면 null(토큰 없음). */
