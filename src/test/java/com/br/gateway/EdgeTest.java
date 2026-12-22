@@ -98,6 +98,14 @@ class EdgeTest {
     }
 
     @Test
+    void 관리자_토큰_재발급도_IP당_1분에_10번() {
+        for (int i = 0; i < 10; i++) {
+            adminRefresh().expectStatus().isOk();
+        }
+        adminRefresh().expectStatus().isEqualTo(429).expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
+    }
+
+    @Test
     void 관리자_웹의_사전_요청은_토큰_없이_허용하고_다른_웹_주소는_막는다() {
         preflight(ADMIN_WEB)
                 .expectStatus().isOk()
@@ -132,6 +140,10 @@ class EdgeTest {
 
     private WebTestClient.ResponseSpec login(String forwardedFor) {
         return client().post().uri("/api/v1/auth/login").header("X-Forwarded-For", forwardedFor).exchange();
+    }
+
+    private WebTestClient.ResponseSpec adminRefresh() {
+        return client().post().uri("/api/v1/admin/auth/token/refresh").header("X-Forwarded-For", "203.0.113.30").exchange();
     }
 
     private WebTestClient.ResponseSpec passwordCheck() {

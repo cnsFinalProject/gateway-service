@@ -116,7 +116,7 @@ public final class TestTokens {
                 .claim("typ", typ)
                 .issueTime(Date.from(expiresAt.minusSeconds(1800)))
                 .expirationTime(Date.from(expiresAt));
-        if ("ONBOARDING".equals(typ) || "USER".equals(typ)) {
+        if (!"SIGNUP".equals(typ)) {
             builder.claim("sid", SESSION_ID);
         }
         return builder.build();

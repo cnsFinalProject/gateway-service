@@ -171,14 +171,14 @@ class AuthTest {
     }
 
     @Test
-    void 관리자_토큰이면_역할은_ADMIN이고_세션_번호는_없다() {
+    void 관리자_토큰이면_역할은_ADMIN이고_로그인_번호를_붙인다() {
         client().get().uri("/api/v1/admin/members")
                 .header("Authorization", "Bearer " + TestTokens.of("ADMIN"))
                 .header("X-Session-Id", "forged")
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Fake-Seen-X-User-Role", "ADMIN")
-                .expectHeader().doesNotExist("X-Fake-Seen-X-Session-Id");
+                .expectHeader().valueEquals("X-Fake-Seen-X-Session-Id", TestTokens.SESSION_ID);
     }
 
     @Test
