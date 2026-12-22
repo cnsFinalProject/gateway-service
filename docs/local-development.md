@@ -2,16 +2,34 @@
 
 ## 실행
 
-Java 21과 Gradle Wrapper로 저장소 루트에서 실행합니다.
+Java 21과 Gradle Wrapper로 저장소 루트에서 실행합니다. `bootRun`은 `local` 프로필을 기본으로 켜며, `application-local.yaml`의 `spring.config.import`가 `../infrastructure/local/.env`를 자동으로 읽으므로 `dev-up.sh` 기본 배치(`gateway-service`와 `infrastructure`가 같은 상위 폴더에 있을 때)에서는 별도 환경 변수 없이 바로 실행됩니다.
 
 ```powershell
 .\gradlew.bat build
 .\gradlew.bat bootRun
 ```
 
-macOS·Linux에서는 `./gradlew build`, `./gradlew bootRun`을 사용합니다. `bootRun`은 `local` 프로필을 기본으로 켜므로 인자가 필요 없습니다. IntelliJ에서는 위쪽 실행 설정 목록에서 `gateway local`을 골라 실행합니다(`.run/gateway-local.run.xml`, `local` 프로필이 켜져 있음). 메인 클래스 옆 실행 버튼으로 만든 설정에는 프로필이 없어서 `JWT_USER_PUBLIC_KEY_LOCATION`을 찾지 못하고 멈춥니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
+저장소 배치가 달라 `../infrastructure/local/.env`를 자동으로 찾지 못할 때는 `JWT_USER_PUBLIC_KEY_LOCATION`과 `JWT_ADMIN_PUBLIC_KEY_LOCATION` 환경 변수를 직접 전달합니다. 아래 명령의 `.env` 경로는 내 배치에 맞게 바꿉니다.
 
-JWT 공개 키는 `src/main/resources/local/`의 `jwt-user-public.pem`(회원 토큰)과 `jwt-admin-public.pem`(관리자 토큰)을 씁니다. 토큰의 iss가 `baroborrow-user`면 user 키로, `baroborrow-admin`이면 admin 키로 확인합니다. user와 admin이 로컬 서명 키를 정하면 해당 파일을 그 공개 키로 바꿔 커밋합니다. 팀원은 pull만 하면 되고 설정은 바꾸지 않습니다. 내 PC에서만 다른 키를 쓰려면 환경 변수 `JWT_USER_PUBLIC_KEY_LOCATION`, `JWT_ADMIN_PUBLIC_KEY_LOCATION`을 줍니다.
+```powershell
+# Windows (PowerShell)
+Select-String -Path ..\infrastructure\local\.env -Pattern '^(JWT_(?:USER|ADMIN)_PUBLIC_KEY_LOCATION)=(.*)$' | ForEach-Object { Set-Item "env:$($_.Matches[0].Groups[1].Value)" $_.Matches[0].Groups[2].Value.Trim() }
+.\gradlew.bat bootRun
+```
+
+```bash
+# macOS · Linux (또는 Windows Git Bash)
+for name in JWT_USER_PUBLIC_KEY_LOCATION JWT_ADMIN_PUBLIC_KEY_LOCATION; do
+  export "$name=$(sed -n "s/^$name=//p" ../infrastructure/local/.env | tail -n 1 | tr -d '\r')"
+done
+./gradlew bootRun
+```
+
+IntelliJ에서는 위쪽 실행 설정 목록에서 `gateway local`을 골라 실행합니다(`.run/gateway-local.run.xml`, `local` 프로필이 켜져 있음). 기본 배치에서는 `spring.config.import`로 `../infrastructure/local/.env`를 자동 로드하며, 메인 클래스 옆 실행 버튼으로 만든 설정에는 프로필이 없어서 공개 키 위치를 찾지 못하고 멈춥니다. 프로필 없이 띄우면 배포 기준 주소를 쓰므로 내 PC에서는 서비스를 찾지 못합니다.
+
+토큰의 iss가 `baroborrow-user`면 회원 공개 키(`JWT_USER_PUBLIC_KEY_LOCATION`)로, `baroborrow-admin`이면 관리자 공개 키(`JWT_ADMIN_PUBLIC_KEY_LOCATION`)로 확인합니다. 둘 중 하나라도 없으면 gateway가 뜨지 않습니다.
+
+JWT 공개 키는 저장소에 커밋하지 않고 `infrastructure/local/.env`의 두 변수를 단일 기준으로 사용합니다. `infrastructure/local`에서 `docker compose up -d`(또는 `./dev-up.sh`)를 실행하면 없는 키 쌍과 `.env` 항목이 자동으로 1회 생성됩니다(이미 있으면 유지). `.env`에 관리자 키 항목이 없으면 infrastructure를 pull한 뒤 다시 실행합니다. 저장소 배치가 다르면 IntelliJ 실행 설정(`gateway local`)에 `EnvFile` 플러그인으로 `infrastructure/local/.env`를 연결하거나 환경 변수에 두 값을 넣어 실행합니다.
 
 | 서비스 | 로컬 포트 | 상태 확인 |
 | --- | --- | --- |
@@ -41,8 +59,8 @@ gateway를 거쳐 서비스까지 닿는지는 `GET /health/<서비스>`로 봅�
 | `VALKEY_PASSWORD` | 없음 (필수). ElastiCache auth token, 비밀값으로 주입 | 빈 값 |
 | `VALKEY_SSL` | `true` | `false` |
 | `ADMIN_WEB_ORIGIN` | 미정. 비어 있으면 어떤 웹 주소도 CORS로 허용하지 않음 | 미정 |
-| `JWT_USER_PUBLIC_KEY_LOCATION` | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:/run/secrets/jwt-user-public.pem` | `classpath:local/jwt-user-public.pem` (로컬 전용 공개 키. 짝인 개인 키는 저장소에 없고, user와 로컬 서명 키를 맞추면 바꾼다) |
-| `JWT_ADMIN_PUBLIC_KEY_LOCATION` | 없음 (필수). admin이 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:/run/secrets/jwt-admin-public.pem` | `classpath:local/jwt-admin-public.pem` (로컬 전용 공개 키. 짝인 개인 키는 저장소에 없고, admin과 로컬 서명 키를 맞추면 바꾼다) |
+| `JWT_USER_PUBLIC_KEY_LOCATION` | 없음 (필수). user가 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:/run/secrets/jwt-user-public.pem` | 없음 (필수). `infrastructure/local/.env`의 팀원 로컬 공개 키 경로를 주입 (`docker compose up -d`로 자동 생성) |
+| `JWT_ADMIN_PUBLIC_KEY_LOCATION` | 없음 (필수). admin이 토큰 서명에 쓴 키의 공개 키 PEM 위치, 예: `file:/run/secrets/jwt-admin-public.pem` | 없음 (필수). 위와 같음 |
 
 환경 변수 이름은 `.env.example`에 있습니다. 컨테이너 이미지는 저장소에 Dockerfile을 두지 않고 팀 공통 Java 이미지(infrastructure 저장소 `docker/java`)로 만들며, 포트는 기본값 8080입니다.
 
