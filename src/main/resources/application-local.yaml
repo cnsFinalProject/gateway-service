@@ -3,8 +3,10 @@
 # 환경 변수를 주면 여기 값보다 환경 변수가 먼저다.
 spring:
   config:
-    # 기본 배치(../infrastructure/local/.env)의 JWT_USER_PUBLIC_KEY_LOCATION, JWT_ADMIN_PUBLIC_KEY_LOCATION 등을 bootRun · IntelliJ에서 자동 로드한다
-    import: "optional:file:../infrastructure/local/.env[.properties][encoding=utf-8]"
+    # 기본 배치(../infrastructure/local/.env)가 우선하도록 상위 묶음 배치(../../infrastructure/local/.env)를 먼저 두고, JWT 공개키 경로 등을 bootRun · IntelliJ에서 자동 로드한다
+    import:
+      - "optional:file:../../infrastructure/local/.env[.properties][encoding=utf-8]"
+      - "optional:file:../infrastructure/local/.env[.properties][encoding=utf-8]"
 USER_URL: http://localhost:8089
 CONTRACT_URL: http://localhost:8082
 TRADE_URL: http://localhost:8083
