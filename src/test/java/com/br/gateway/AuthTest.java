@@ -97,6 +97,11 @@ class AuthTest {
         expectUnauthenticated("/api/v1/me/contracts", TestTokens.signedByUserKey("unknown", "USER"));
     }
 
+    @Test
+    void 로그인_번호가_없는_관리자_토큰은_401() {
+        expectUnauthenticated("/api/v1/admin/members", TestTokens.token("ADMIN", TestTokens.USER_ID, null));
+    }
+
     private void expectUnauthenticated(String uri, String token) {
         client().get().uri(uri)
                 .header("Authorization", "Bearer " + token)
