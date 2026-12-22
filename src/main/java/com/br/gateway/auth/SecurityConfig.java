@@ -71,7 +71,7 @@ public class SecurityConfig {
         }
     }
 
-    /** 회원 등급이 아닌 주소. 먼저 적은 등급이 먼저 맞춰진다(관리자 로그인은 PUBLIC이 ADMIN보다 앞). */
+    /** 회원 등급이 아닌 주소. 먼저 적은 등급이 먼저 맞춰진다(관리자 로그인과 토큰 재발급은 PUBLIC이 ADMIN보다 앞). */
     static final Map<Access, List<ServerWebExchangeMatcher>> RULES = new EnumMap<>(Access.class);
 
     static {
@@ -88,7 +88,8 @@ public class SecurityConfig {
                 "/api/v1/auth/kakao/login",
                 "/api/v1/auth/find-login-id",
                 "/api/v1/auth/password/reset",
-                "/api/v1/admin/auth/login");
+                "/api/v1/admin/auth/login",
+                "/api/v1/admin/auth/token/refresh");
         rule(Access.OPTIONAL, POST, "/api/v1/auth/identity-verifications");
         rule(Access.SIGNUP, PUT, "/api/v1/me/terms-agreements");
         rule(Access.SIGNUP, POST, "/api/v1/me/identity");

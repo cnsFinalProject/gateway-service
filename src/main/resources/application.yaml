@@ -220,7 +220,7 @@ spring:
               uri: ${ADMIN_URL:http://admin-service:8080}
               predicates:
                 - Method=POST
-                - Path=/api/v1/admin/auth/login
+                - Path=/api/v1/admin/auth/login,/api/v1/admin/auth/token/refresh
               filters:
                 # 요청 수 제한: IP당 1분에 10번 (가안, 정할 것 8)
                 - RateLimit=ip,10
@@ -229,7 +229,13 @@ spring:
               uri: ${ADMIN_URL:http://admin-service:8080}
               predicates:
                 - Method=GET
-                - Path=/api/v1/admin/dashboard,/api/v1/admin/members,/api/v1/admin/contracts,/api/v1/admin/transfers,/api/v1/admin/issues,/api/v1/admin/audit-logs,/api/v1/admin/services/health
+                - Path=/api/v1/admin/dashboard,/api/v1/admin/members,/api/v1/admin/contracts,/api/v1/admin/transfers,/api/v1/admin/issues,/api/v1/admin/audit-logs,/api/v1/admin/services/health,/api/v1/admin/members/{userId},/api/v1/admin/contracts/{contractId}
+
+            - id: admin-admin-post
+              uri: ${ADMIN_URL:http://admin-service:8080}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/admin/auth/logout,/api/v1/admin/transfers/{transferId}/return-retry
 
             # ai (가안)
             - id: ai-member-get
