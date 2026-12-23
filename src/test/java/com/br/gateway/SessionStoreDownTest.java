@@ -49,6 +49,15 @@ class SessionStoreDownTest {
     }
 
     @Test
+    void 가입_대기_토큰도_Valkey_장애_시_503_UPSTREAM_UNAVAILABLE() {
+        client().get().uri("/api/v1/me/accounts/candidates")
+                .header("Authorization", "Bearer " + TestTokens.of("ONBOARDING"))
+                .exchange()
+                .expectStatus().isEqualTo(503)
+                .expectBody().jsonPath("$.code").isEqualTo("UPSTREAM_UNAVAILABLE");
+    }
+
+    @Test
     void 공개_주소와_상태_확인은_답한다() {
         // 요청 수 제한은 Valkey가 답하지 않으면 세지 않고 통과시킨다.
         client().get().uri("/api/v1/terms").exchange().expectStatus().isOk();

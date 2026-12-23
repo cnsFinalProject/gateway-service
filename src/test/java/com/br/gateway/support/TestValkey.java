@@ -29,6 +29,15 @@ public final class TestValkey {
         exec("HSET", "session:" + userId, "sid", sid, "did", "device-1");
     }
 
+    /** user-service의 tokenType 포함 세션 해시(ONBOARDING | USER)를 저장한다. */
+    public static void putSession(String userId, String sid, String tokenType) {
+        exec("HSET", "session:" + userId, "sid", sid, "tokenType", tokenType, "deviceId", "device-1");
+    }
+
+    public static void deleteSession(String userId) {
+        exec("DEL", "session:" + userId);
+    }
+
     private static GenericContainer<?> start() {
         GenericContainer<?> container = new GenericContainer<>("valkey/valkey:8.1.13").withExposedPorts(6379);
         container.start();

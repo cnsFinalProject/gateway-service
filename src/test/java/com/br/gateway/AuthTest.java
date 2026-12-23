@@ -102,6 +102,12 @@ class AuthTest {
         expectUnauthenticated("/api/v1/admin/members", TestTokens.token("ADMIN", TestTokens.USER_ID, null));
     }
 
+    @Test
+    void 리프레시_토큰은_보호_주소에_사용할_수_없다() {
+        expectUnauthenticated("/api/v1/me/contracts", TestTokens.signedByUserKey(TestTokens.USER_ISSUER, "REFRESH"));
+        expectUnauthenticated("/api/v1/me", TestTokens.signedByUserKey(TestTokens.USER_ISSUER, "REFRESH"));
+    }
+
     private void expectUnauthenticated(String uri, String token) {
         client().get().uri(uri)
                 .header("Authorization", "Bearer " + token)
