@@ -1,5 +1,7 @@
 package com.br.gateway;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.time.Duration;
 import java.util.List;
 
@@ -179,6 +181,50 @@ class AuthTest {
                 .expectHeader().valueEquals("X-Fake-Seen-X-User-Role", "USER")
                 .expectHeader().valueEquals("X-Fake-Seen-X-Session-Id", TestTokens.SESSION_ID)
                 .expectHeader().valueEquals("X-Fake-Seen-X-Device-Id", "device-1");
+    }
+
+    @Test
+    void 앱이_꾸민_X_Client_Ip는_지우고_X_Forwarded_For_맨_끝_값을_넘긴다() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.of("USER"))
+                .header("X-Client-Ip", "198.51.100.1", "198.51.100.2")
+                .header("X-Forwarded-For", "198.51.100.3, 203.0.113.40")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Fake-Seen-X-Client-Ip", "203.0.113.40");
+    }
+
+    @Test
+    void 토큰이_없는_공개_주소에도_확인한_IP를_넘긴다() {
+        client().get().uri("/api/v1/terms")
+                .header("X-Client-Ip", "198.51.100.1")
+                .header("X-Forwarded-For", "203.0.113.41")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Fake-Seen-X-Client-Ip", "203.0.113.41");
+    }
+
+    @Test
+    void X_Forwarded_For가_없으면_접속한_주소를_넘긴다() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.of("USER"))
+                .header("X-Client-Ip", "198.51.100.1")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().value("X-Fake-Seen-X-Client-Ip",
+                        ip -> assertThat(ip).isIn("127.0.0.1", "0:0:0:0:0:0:0:1"));
+    }
+
+    @Test
+    void Connection_헤더에_이름을_적어도_gateway가_붙인_헤더는_지워지지_않는다() {
+        client().get().uri("/api/v1/me/contracts")
+                .header("Authorization", "Bearer " + TestTokens.of("USER"))
+                .header("Connection", "close, X-Client-Ip, X-User-Id")
+                .header("X-Forwarded-For", "203.0.113.42")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Fake-Seen-X-Client-Ip", "203.0.113.42")
+                .expectHeader().valueEquals("X-Fake-Seen-X-User-Id", TestTokens.USER_ID);
     }
 
     @Test

@@ -12,13 +12,12 @@ import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
-import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolver;
-import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddressResolver;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.br.common.error.CommonErrorCode;
+import com.br.gateway.auth.AuthHeaderFilter;
 import com.br.gateway.error.GatewayExceptionHandler;
 
 import reactor.core.publisher.Mono;
@@ -36,9 +35,6 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
     private static final Logger log = LoggerFactory.getLogger(RateLimitGatewayFilterFactory.class);
 
     private static final Duration WINDOW = Duration.ofMinutes(1);
-
-    // ALB가 X-Forwarded-For 맨 끝에 붙인 값만 믿는다. 앱이 앞에 적어 보낸 값은 무시한다.
-    private static final RemoteAddressResolver CLIENT_IP = XForwardedRemoteAddressResolver.maxTrustedIndex(1);
 
     private final ReactiveStringRedisTemplate valkey;
 
@@ -60,7 +56,7 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
                     ? exchange.getPrincipal().map(Principal::getName).map(id -> "user:" + id)
                     : Mono.empty();
             return user
-                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + CLIENT_IP.resolve(exchange).getAddress().getHostAddress()))
+                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + AuthHeaderFilter.clientIp(exchange)))
                     .flatMap(who -> count("rate:" + route.getId() + ":" + who + ":" + Instant.now().getEpochSecond() / 60))
                     .flatMap(n -> n > config.perMinute
                             ? GatewayExceptionHandler.write(exchange, CommonErrorCode.RATE_LIMITED)
