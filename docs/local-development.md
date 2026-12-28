@@ -68,6 +68,8 @@ gateway를 거쳐 서비스까지 닿는지는 `GET /health/<서비스>`로 봅�
 
 API 명세 오류 코드 탭의 `RATE_LIMITED` 기준에 따라 공개 API는 모두 IP당 1분에 10번, 비밀번호 확인(`POST /api/v1/me/password/verifications`)은 회원당 1분에 10번, 초대 대상 조회(`GET /api/v1/join/invitee`)는 회원당 1분에 20번까지 받고, 넘으면 429 `RATE_LIMITED`입니다(숫자는 가안). 라우트에 `RateLimit=ip,10`처럼 붙이며 라우트마다 따로 셉니다. 세는 곳은 Valkey이고, Valkey가 답하지 않으면 세지 않고 통과시킵니다. IP는 ALB가 `X-Forwarded-For` 맨 끝에 붙인 값을 씁니다.
 
+초대 보내기와 QR 열기(`POST /api/v1/join`)는 합쳐서 회원당 1분에 10번까지 받습니다(가안).
+
 요청마다 `access` 로거로 한 줄을 남깁니다. 메서드, 경로, 상태, 걸린 시간, traceId, userId만 쓰고, Authorization 헤더와 본문과 쿼리 값은 남기지 않습니다. 경로에 든 아이디(아이디 확인)와 QR 값(QR 스캔)은 `*`로 가립니다.
 
 ## 테스트
