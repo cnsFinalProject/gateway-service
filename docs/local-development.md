@@ -66,7 +66,7 @@ gateway를 거쳐 서비스까지 닿는지는 `GET /health/<서비스>`로 봅�
 
 서비스는 `/api/v1`이 붙은 주소를 그대로 받습니다. 표에 없는 메서드와 경로, `/internal/**`은 서비스로 넘기지 않습니다. 회원 토큰을 실었으면 404, 토큰이 없으면 401입니다. 꺼진 서비스나 응답 제한 시간(기본 10초)을 넘긴 요청은 503 `UPSTREAM_UNAVAILABLE`입니다.
 
-API 명세 오류 코드 탭의 `RATE_LIMITED` 기준에 따라 공개 API는 모두 IP당 1분에 10번, 비밀번호 확인(`POST /api/v1/me/password/verifications`)은 회원당 1분에 10번, 초대 대상 조회(`GET /api/v1/join/invitee`)는 회원당 1분에 20번까지 받고, 넘으면 429 `RATE_LIMITED`입니다(숫자는 가안). 라우트에 `RateLimit=ip,10`처럼 붙이며 라우트마다 따로 셉니다. 세는 곳은 Valkey이고, Valkey가 답하지 않으면 세지 않고 통과시킵니다. IP는 ALB가 `X-Forwarded-For` 맨 끝에 붙인 값을 씁니다.
+API 명세 오류 코드 탭의 `RATE_LIMITED` 기준에 따라 사용자 공개 API 4개 라우트(아이디 중복확인, 약관 조회, 가입·로그인·계정찾기·비밀번호 재설정, 토큰 재발급)는 각각 IP당 1분에 60번, 그 외 공개 API(본인인증 `POST /api/v1/auth/identity-verifications`, 오픈뱅킹 콜백, 관리자 로그인·토큰 재발급, `/health/*`)는 IP당 1분에 10번, 비밀번호 확인(`POST /api/v1/me/password/verifications`)은 회원당 1분에 10번, 초대 대상 조회(`GET /api/v1/join/invitee`)는 회원당 1분에 20번까지 받고, 넘으면 429 `RATE_LIMITED`입니다(숫자는 가안). 라우트에 `RateLimit=ip,60` 또는 `RateLimit=ip,10`처럼 붙이며 라우트마다 따로 셉니다. 세는 곳은 Valkey이고, Valkey가 답하지 않으면 세지 않고 통과시킵니다. IP는 ALB가 `X-Forwarded-For` 맨 끝에 붙인 값을 씁니다.
 
 초대 보내기와 QR 열기(`POST /api/v1/join`)는 합쳐서 회원당 1분에 10번까지 받습니다(가안).
 
