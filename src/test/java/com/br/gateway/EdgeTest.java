@@ -4,14 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -32,6 +38,14 @@ import reactor.netty.http.server.HttpServer;
 class EdgeTest {
 
     static final String ADMIN_WEB = "https://admin.example.test";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfig {
+        @Bean
+        Clock clock() {
+            return Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
+        }
+    }
 
     static final FakeServices services =
             FakeServices.start("user", "contract", "document", "trade", "notification", "admin", "ai");
@@ -61,15 +75,25 @@ class EdgeTest {
     int port;
 
     @Test
-    void 로그인은_IP당_1분에_10번이고_X_Forwarded_For_앞부분을_바꿔도_같이_센다() {
-        for (int i = 1; i <= 10; i++) {
-            login("198.51.100." + i + ", 203.0.113.7").expectStatus().isOk();
-        }
-        login("198.51.100.99, 203.0.113.7")
-                .expectStatus().isEqualTo(429)
-                .expectHeader().doesNotExist("X-Fake-Service")
-                .expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
-        login("203.0.113.8").expectStatus().isOk();
+    void 로그인은_마지막_IP로_세고_같은_IP의_토큰_재발급은_별도로_60번까지_허용한다() {
+        WebTestClient client = client();
+        String ip = "203.0.113.7";
+        assertLimit(60, i -> client.post().uri("/api/v1/auth/login")
+                .header("X-Forwarded-For", "198.51.100." + i + ", " + ip).exchange());
+        client.post().uri("/api/v1/auth/login").header("X-Forwarded-For", "203.0.113.8")
+                .exchange().expectStatus().isOk();
+        assertLimit(60, i -> client.post().uri("/api/v1/auth/token/refresh")
+                .header("X-Forwarded-For", ip).exchange());
+    }
+
+    @Test
+    void 아이디_중복확인과_약관_조회는_같은_IP에서도_각각_1분에_60번까지_허용한다() {
+        WebTestClient client = client();
+        String ip = "203.0.113.20";
+        assertLimit(60, i -> client.get().uri("/api/v1/auth/login-ids/{loginId}/availability", "user" + i)
+                .header("X-Forwarded-For", ip).exchange());
+        assertLimit(60, i -> client.get().uri("/api/v1/terms")
+                .header("X-Forwarded-For", ip).exchange());
     }
 
     @Test
@@ -99,25 +123,23 @@ class EdgeTest {
     }
 
     @Test
-    void 비밀번호_확인은_회원당_1분에_10번이고_공개_API는_모두_센다() {
+    void 비밀번호_확인은_회원당_1분에_10번() {
         TestValkey.putSession("33", "sess-a");
-        for (int i = 0; i < 10; i++) {
-            passwordCheck().expectStatus().isOk();
-        }
-        passwordCheck().expectStatus().isEqualTo(429).expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
+        assertLimit(10, i -> passwordCheck());
+    }
 
-        for (int i = 0; i < 10; i++) {
-            client().get().uri("/api/v1/terms").header("X-Forwarded-For", "203.0.113.20").exchange().expectStatus().isOk();
-        }
-        client().get().uri("/api/v1/terms").header("X-Forwarded-For", "203.0.113.20").exchange().expectStatus().isEqualTo(429);
+    @Test
+    void 본인인증은_IP당_1분에_10번() {
+        WebTestClient client = client();
+        assertLimit(10, i -> client.post().uri("/api/v1/auth/identity-verifications")
+                .header("X-Forwarded-For", "203.0.113.21").exchange());
     }
 
     @Test
     void 관리자_토큰_재발급도_IP당_1분에_10번() {
-        for (int i = 0; i < 10; i++) {
-            adminRefresh().expectStatus().isOk();
-        }
-        adminRefresh().expectStatus().isEqualTo(429).expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
+        WebTestClient client = client();
+        assertLimit(10, i -> client.post().uri("/api/v1/admin/auth/token/refresh")
+                .header("X-Forwarded-For", "203.0.113.30").exchange());
     }
 
     @Test
@@ -153,12 +175,14 @@ class EdgeTest {
                 .hasMessageContaining("401");
     }
 
-    private WebTestClient.ResponseSpec login(String forwardedFor) {
-        return client().post().uri("/api/v1/auth/login").header("X-Forwarded-For", forwardedFor).exchange();
-    }
-
-    private WebTestClient.ResponseSpec adminRefresh() {
-        return client().post().uri("/api/v1/admin/auth/token/refresh").header("X-Forwarded-For", "203.0.113.30").exchange();
+    private void assertLimit(int limit, IntFunction<WebTestClient.ResponseSpec> request) {
+        for (int i = 1; i <= limit; i++) {
+            request.apply(i).expectStatus().isOk().expectBody().returnResult();
+        }
+        request.apply(limit + 1)
+                .expectStatus().isEqualTo(429)
+                .expectHeader().doesNotExist("X-Fake-Service")
+                .expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
     }
 
     private WebTestClient.ResponseSpec contractPost(String userId, String path) {

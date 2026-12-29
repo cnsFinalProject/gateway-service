@@ -1,13 +1,16 @@
 package com.br.gateway.limit;
 
+import java.net.InetSocketAddress;
 import java.security.Principal;
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.cloud.gateway.route.Route;
@@ -17,6 +20,8 @@ import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddr
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ServerWebExchange;
 
 import com.br.common.error.CommonErrorCode;
 import com.br.gateway.error.GatewayExceptionHandler;
@@ -41,10 +46,13 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
     private static final RemoteAddressResolver CLIENT_IP = XForwardedRemoteAddressResolver.maxTrustedIndex(1);
 
     private final ReactiveStringRedisTemplate valkey;
+    private final Clock clock;
 
-    public RateLimitGatewayFilterFactory(ReactiveStringRedisTemplate valkey) {
+    @Autowired
+    public RateLimitGatewayFilterFactory(ReactiveStringRedisTemplate valkey, @Nullable Clock clock) {
         super(Config.class);
         this.valkey = valkey;
+        this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
     @Override
@@ -60,12 +68,27 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
                     ? exchange.getPrincipal().map(Principal::getName).map(id -> "user:" + id)
                     : Mono.empty();
             return user
-                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + CLIENT_IP.resolve(exchange).getAddress().getHostAddress()))
-                    .flatMap(who -> count("rate:" + route.getId() + ":" + who + ":" + Instant.now().getEpochSecond() / 60))
+                    .switchIfEmpty(Mono.fromSupplier(() -> "ip:" + clientIp(exchange)))
+                    .flatMap(who -> count("rate:" + route.getId() + ":" + who + ":" + clock.instant().getEpochSecond() / 60))
                     .flatMap(n -> n > config.perMinute
                             ? GatewayExceptionHandler.write(exchange, CommonErrorCode.RATE_LIMITED)
                             : chain.filter(exchange));
         };
+    }
+
+    static String clientIp(ServerWebExchange exchange) {
+        String ip = host(CLIENT_IP.resolve(exchange));
+        if (!StringUtils.hasText(ip)) {
+            ip = host(exchange.getRequest().getRemoteAddress());
+        }
+        return StringUtils.hasText(ip) ? ip : "unknown";
+    }
+
+    private static @Nullable String host(@Nullable InetSocketAddress address) {
+        if (address == null) {
+            return null;
+        }
+        return address.getAddress() != null ? address.getAddress().getHostAddress() : address.getHostString();
     }
 
     // 분마다 새 키를 쓰므로, 유지 시간을 못 걸어도 다음 분에는 다시 0부터 센다.
