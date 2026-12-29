@@ -136,11 +136,20 @@ spring:
               filters:
                 - RateLimit=user,20
 
+            # 초대 보내기와 QR 열기(API-CTR-04). 부를 때마다 계약이 생기고 초대는 상대에게 카카오톡이 간다. 회원당 1분에 10번 (가안)
+            - id: contract-member-post-limited
+              uri: ${CONTRACT_URL:http://contract-service:8080}
+              predicates:
+                - Method=POST
+                - Path=/api/v1/join
+              filters:
+                - RateLimit=user,10
+
             - id: contract-member-post
               uri: ${CONTRACT_URL:http://contract-service:8080}
               predicates:
                 - Method=POST
-                - Path=/api/v1/join,/api/v1/join/{token},/api/v1/contracts/{contractId}/qr,/api/v1/contracts/{contractId}/confirm,/api/v1/contracts/{contractId}/approve,/api/v1/contracts/{contractId}/reject,/api/v1/contracts/{contractId}/cancel,/api/v1/contracts/{contractId}/invite/accept,/api/v1/contracts/{contractId}/invite/decline,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/offers/{offerId}/withdraw,/api/v1/contracts/{contractId}/agree,/api/v1/contracts/{contractId}/end,/api/v1/contracts/{contractId}/safety-check,/api/v1/contracts/{contractId}/reopen,/api/v1/contracts/{contractId}/sign,/api/v1/contracts/{contractId}/disburse,/api/v1/contracts/{contractId}/cancel-requests,/api/v1/cancel-requests/{requestId}/accept,/api/v1/cancel-requests/{requestId}/reject,/api/v1/cancel-requests/{requestId}/withdraw,/api/v1/contracts/{contractId}/changes,/api/v1/changes/{changeId}/withdraw,/api/v1/changes/{changeId}/accept,/api/v1/changes/{changeId}/reject,/api/v1/changes/{changeId}/accept-cancel,/api/v1/change-batches,/api/v1/change-batches/{batchId}/cancel
+                - Path=/api/v1/join/{token},/api/v1/contracts/{contractId}/qr,/api/v1/contracts/{contractId}/confirm,/api/v1/contracts/{contractId}/approve,/api/v1/contracts/{contractId}/reject,/api/v1/contracts/{contractId}/cancel,/api/v1/contracts/{contractId}/invite/accept,/api/v1/contracts/{contractId}/invite/decline,/api/v1/contracts/{contractId}/offers,/api/v1/contracts/{contractId}/offers/{offerId}/withdraw,/api/v1/contracts/{contractId}/agree,/api/v1/contracts/{contractId}/end,/api/v1/contracts/{contractId}/safety-check,/api/v1/contracts/{contractId}/reopen,/api/v1/contracts/{contractId}/sign,/api/v1/contracts/{contractId}/disburse,/api/v1/contracts/{contractId}/cancel-requests,/api/v1/cancel-requests/{requestId}/accept,/api/v1/cancel-requests/{requestId}/reject,/api/v1/cancel-requests/{requestId}/withdraw,/api/v1/contracts/{contractId}/changes,/api/v1/changes/{changeId}/withdraw,/api/v1/changes/{changeId}/accept,/api/v1/changes/{changeId}/reject,/api/v1/changes/{changeId}/accept-cancel,/api/v1/change-batches,/api/v1/change-batches/{batchId}/cancel
 
             # document
             - id: document-member-get

@@ -84,6 +84,21 @@ class EdgeTest {
     }
 
     @Test
+    void 초대_보내기는_회원당_1분에_10번이고_QR_스캔은_막지_않는다() {
+        TestValkey.putSession("34", "sess-a");
+        TestValkey.putSession("35", "sess-a");
+        for (int i = 0; i < 10; i++) {
+            contractPost("34", "/api/v1/join").expectStatus().isOk();
+        }
+        contractPost("34", "/api/v1/join")
+                .expectStatus().isEqualTo(429)
+                .expectHeader().doesNotExist("X-Fake-Service")
+                .expectBody().jsonPath("$.code").isEqualTo("RATE_LIMITED");
+        contractPost("35", "/api/v1/join").expectStatus().isOk();
+        contractPost("34", "/api/v1/join/qr-token").expectStatus().isOk();
+    }
+
+    @Test
     void 비밀번호_확인은_회원당_1분에_10번이고_공개_API는_모두_센다() {
         TestValkey.putSession("33", "sess-a");
         for (int i = 0; i < 10; i++) {
@@ -144,6 +159,12 @@ class EdgeTest {
 
     private WebTestClient.ResponseSpec adminRefresh() {
         return client().post().uri("/api/v1/admin/auth/token/refresh").header("X-Forwarded-For", "203.0.113.30").exchange();
+    }
+
+    private WebTestClient.ResponseSpec contractPost(String userId, String path) {
+        return client().post().uri(path)
+                .header("Authorization", "Bearer " + TestTokens.token("USER", userId, "sess-a"))
+                .exchange();
     }
 
     private WebTestClient.ResponseSpec passwordCheck() {
