@@ -38,6 +38,14 @@ public final class TestValkey {
         exec("DEL", "session:" + userId);
     }
 
+    public static long ttl(String key) {
+        return Long.parseLong(execOutput("TTL", key).trim());
+    }
+
+    public static void persist(String key) {
+        exec("PERSIST", key);
+    }
+
     private static GenericContainer<?> start() {
         GenericContainer<?> container = new GenericContainer<>("valkey/valkey:8.1.13").withExposedPorts(6379);
         container.start();
@@ -45,6 +53,10 @@ public final class TestValkey {
     }
 
     private static void exec(String... command) {
+        execOutput(command);
+    }
+
+    private static String execOutput(String... command) {
         String[] cli = new String[command.length + 1];
         cli[0] = "valkey-cli";
         System.arraycopy(command, 0, cli, 1, command.length);
@@ -53,6 +65,7 @@ public final class TestValkey {
             if (result.getExitCode() != 0) {
                 throw new IllegalStateException(result.getStderr());
             }
+            return result.getStdout();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (InterruptedException e) {
