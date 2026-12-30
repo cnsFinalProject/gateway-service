@@ -1,8 +1,5 @@
 package com.br.gateway.trace;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -37,29 +34,15 @@ public class AccessLogFilter implements WebFilter {
             return chain.filter(exchange);
         }
         long start = System.nanoTime();
-        AtomicBoolean logged = new AtomicBoolean(false);
-        Consumer<Boolean> writeLog = includeStatus -> {
-            if (logged.compareAndSet(false, true)) {
-                HttpStatusCode status = includeStatus ? exchange.getResponse().getStatusCode() : null;
-                log.info("{} {} {} {}ms traceId={} userId={}",
-                        exchange.getRequest().getMethod().name(), safePath(path),
-                        status == null ? "-" : status.value(), (System.nanoTime() - start) / 1_000_000,
-                        TraceIdFilter.traceIdOf(exchange), exchange.getAttributeOrDefault(USER_ID, "-"));
-            }
-        };
-        // GatewayExceptionHandler(404/503/500)는 WebFilter 체인 바깥에서 상태 코드를 세팅하므로
-        // 응답 커밋 직전(beforeCommit)에 기록해야 예외 응답의 실제 상태 코드가 남는다.
-        exchange.getResponse().beforeCommit(() -> {
-            writeLog.accept(true);
-            return Mono.empty();
-        });
-        // 커밋 전 클라이언트 취소 등 beforeCommit을 타지 않는 종료를 보완한다.
-        // ON_ERROR는 바깥의 GatewayExceptionHandler가 응답을 쓰며 beforeCommit을 호출하므로 여기서는 건너뛴다.
-        // CANCEL은 응답 커밋 전 종료이므로 기본 200 오표기를 막기 위해 상태를 "-"로 남긴다.
         return chain.filter(exchange).doFinally(signal -> {
-            if (signal != SignalType.ON_ERROR) {
-                writeLog.accept(signal != SignalType.CANCEL);
-            }
+            // 응답 커밋 전 클라이언트 취소(CANCEL) 시 기본 200 오표기를 막기 위해 상태를 "-"로 남긴다.
+            HttpStatusCode status = signal == SignalType.CANCEL && !exchange.getResponse().isCommitted()
+                    ? null
+                    : exchange.getResponse().getStatusCode();
+            log.info("{} {} {} {}ms traceId={} userId={}",
+                    exchange.getRequest().getMethod().name(), safePath(path),
+                    status == null ? "-" : status.value(), (System.nanoTime() - start) / 1_000_000,
+                    TraceIdFilter.traceIdOf(exchange), exchange.getAttributeOrDefault(USER_ID, "-"));
         });
     }
 
