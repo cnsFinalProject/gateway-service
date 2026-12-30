@@ -141,8 +141,10 @@ class AuthTest {
                 .expectHeader().doesNotExist("X-Fake-Seen-X-User-Id");
         client().post().uri("/api/v1/auth/login")
                 .header("Authorization", "Bearer not-a-token")
+                .header("X-Service-Token", "forged-service-token")
                 .exchange()
-                .expectStatus().isOk();
+                .expectStatus().isOk()
+                .expectHeader().doesNotExist("X-Fake-Seen-X-Service-Token");
     }
 
     @Test
@@ -172,12 +174,14 @@ class AuthTest {
                 .header("Authorization", "Bearer " + TestTokens.of("USER"))
                 .header("X-User-Role", "ADMIN")
                 .header("X-Session-Id", "forged")
+                .header("X-Service-Token", "forged-service-token")
                 .header("X-Device-Id", "device-1")
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("X-Fake-Seen-X-User-Id", TestTokens.USER_ID)
                 .expectHeader().valueEquals("X-Fake-Seen-X-User-Role", "USER")
                 .expectHeader().valueEquals("X-Fake-Seen-X-Session-Id", TestTokens.SESSION_ID)
+                .expectHeader().doesNotExist("X-Fake-Seen-X-Service-Token")
                 .expectHeader().valueEquals("X-Fake-Seen-X-Device-Id", "device-1");
     }
 

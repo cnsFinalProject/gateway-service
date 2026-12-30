@@ -163,11 +163,24 @@ class EdgeTest {
     }
 
     @Test
-    void 관리자_웹의_사전_요청은_토큰_없이_허용하고_다른_웹_주소는_막는다() {
+    void 관리자_웹의_사전_요청은_토큰_없이_허용하고_다른_웹_주소와_비관리자_경로는_막는다() {
         preflight(ADMIN_WEB)
                 .expectStatus().isOk()
                 .expectHeader().valueEquals("Access-Control-Allow-Origin", ADMIN_WEB);
         preflight("https://evil.example.test").expectStatus().isForbidden();
+        client().options().uri("/api/v1/me/contracts")
+                .header("Origin", ADMIN_WEB)
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization")
+                .exchange()
+                .expectHeader().doesNotExist("Access-Control-Allow-Origin");
+        client().get().uri("/api/v1/admin/members")
+                .header("Origin", ADMIN_WEB)
+                .header("Authorization", "Bearer " + TestTokens.of("ADMIN"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", ADMIN_WEB)
+                .expectHeader().valueEquals("Access-Control-Expose-Headers", "X-Trace-Id");
     }
 
     @Test
