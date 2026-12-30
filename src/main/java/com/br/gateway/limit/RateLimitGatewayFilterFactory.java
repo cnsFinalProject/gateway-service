@@ -19,6 +19,7 @@ import org.springframework.cloud.gateway.support.ipresolver.RemoteAddressResolve
 import org.springframework.cloud.gateway.support.ipresolver.XForwardedRemoteAddressResolver;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
@@ -41,6 +42,18 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
     private static final Logger log = LoggerFactory.getLogger(RateLimitGatewayFilterFactory.class);
 
     private static final Duration WINDOW = Duration.ofMinutes(1);
+    private static final String WINDOW_SECONDS = String.valueOf(WINDOW.toSeconds());
+
+    // INCR과 EXPIRE를 단일 Lua 스크립트로 원자 실행해 연결 끊김 시 TTL 없는 키 잔류를 막는다.
+    private static final DefaultRedisScript<Long> INCREMENT_WITH_TTL = new DefaultRedisScript<>(
+            """
+            local n = redis.call('INCR', KEYS[1])
+            if n == 1 or redis.call('TTL', KEYS[1]) < 0 then
+              redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+            end
+            return n
+            """,
+            Long.class);
 
     // ALB가 X-Forwarded-For 맨 끝에 붙인 값만 믿는다. 앱이 앞에 적어 보낸 값은 무시한다.
     private static final RemoteAddressResolver CLIENT_IP = XForwardedRemoteAddressResolver.maxTrustedIndex(1);
@@ -91,10 +104,11 @@ public class RateLimitGatewayFilterFactory extends AbstractGatewayFilterFactory<
         return address.getAddress() != null ? address.getAddress().getHostAddress() : address.getHostString();
     }
 
-    // 분마다 새 키를 쓰므로, 유지 시간을 못 걸어도 다음 분에는 다시 0부터 센다.
+    // INCR과 TTL 설정을 원자적으로 처리한다. Valkey 장애 시 공개 주소 가용성을 위해 통과시킨다.
     private Mono<Long> count(String key) {
-        return valkey.opsForValue().increment(key)
-                .flatMap(n -> n == 1 ? valkey.expire(key, WINDOW).thenReturn(n) : Mono.just(n))
+        return valkey.execute(INCREMENT_WITH_TTL, List.of(key), List.of(WINDOW_SECONDS))
+                .next()
+                .defaultIfEmpty(0L)
                 .onErrorResume(DataAccessException.class, e -> {
                     log.warn("요청 수를 세지 못해 통과시킴 cause={}", e.toString());
                     return Mono.just(0L);

@@ -35,7 +35,7 @@ JWT 공개 키는 저장소에 커밋하지 않고 `infrastructure/local/.env`�
 | --- | --- | --- |
 | `gateway-service` | 8080 (`SERVER_PORT`로 바꿈) | `GET /actuator/health` |
 
-gateway를 거쳐 서비스까지 닿는지는 `GET /health/<서비스>`로 봅니다(토큰 필요 없음). 예를 들어 `curl http://localhost:8080/health/user`는 user-service의 `/actuator/health`를 그대로 돌려줍니다. 서비스 이름은 `user`, `contract`, `trade`, `notification`, `admin`, `document`, `ai`입니다. 서비스가 꺼져 있거나 주소가 틀리면 503 `UPSTREAM_UNAVAILABLE`이고, IP당 1분에 10번까지 받습니다(가안).
+gateway를 거쳐 서비스까지 닿는지는 `GET /health/<서비스>`로 봅니다(토큰 필요 없음). Java 서비스(`user`, `contract`, `trade`, `notification`, `admin`, `document`)는 `/actuator/health`로, FastAPI 기반 `ai`는 `/health`로 연결됩니다. 예를 들어 `curl http://localhost:8080/health/user`는 user-service의 `/actuator/health`를, `curl http://localhost:8080/health/ai`는 ai-service의 `/health`를 그대로 돌려줍니다. 서비스가 꺼져 있거나 주소가 틀리면 503 `UPSTREAM_UNAVAILABLE`이고, IP당 1분에 10번까지 받습니다(가안).
 
 ## 넘겨줄 서비스 주소
 

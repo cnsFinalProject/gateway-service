@@ -143,6 +143,26 @@ class EdgeTest {
     }
 
     @Test
+    void 요청_수_제한_키는_원자적으로_TTL이_설정되고_TTL이_빠진_키도_복구된다() {
+        WebTestClient client = client();
+        String ip = "203.0.113.45";
+        long minuteBucket = Instant.parse("2026-12-01T00:00:00Z").getEpochSecond() / 60;
+        String key = "rate:user-public-terms:ip:" + ip + ":" + minuteBucket;
+
+        client.get().uri("/api/v1/terms").header("X-Forwarded-For", ip)
+                .exchange().expectStatus().isOk();
+        assertThat(TestValkey.ttl(key)).isBetween(1L, 60L);
+
+        // 기존 TTL 누락 키가 있더라도 다음 요청 시 TTL을 복구한다.
+        TestValkey.persist(key);
+        assertThat(TestValkey.ttl(key)).isEqualTo(-1L);
+
+        client.get().uri("/api/v1/terms").header("X-Forwarded-For", ip)
+                .exchange().expectStatus().isOk();
+        assertThat(TestValkey.ttl(key)).isBetween(1L, 60L);
+    }
+
+    @Test
     void 관리자_웹의_사전_요청은_토큰_없이_허용하고_다른_웹_주소는_막는다() {
         preflight(ADMIN_WEB)
                 .expectStatus().isOk()
