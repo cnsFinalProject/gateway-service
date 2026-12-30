@@ -80,18 +80,29 @@ class AccessLogTest {
         assertThat(output.getOut()).doesNotContain("hong123").doesNotContain("qr-secret-value");
     }
 
+    @Test
+    void 라우트가_없는_404_응답도_실제_상태_코드로_남긴다(CapturedOutput output) {
+        String traceId = client().get().uri("/api/v1/not-a-real-route")
+                .header("Authorization", "Bearer " + TestTokens.of("USER"))
+                .exchange()
+                .expectStatus().isNotFound()
+                .returnResult(String.class).getResponseHeaders().getFirst("X-Trace-Id");
+
+        assertThat(lineWith(output, traceId)).contains("GET /api/v1/not-a-real-route 404");
+    }
+
     /** 로그는 응답이 끝난 뒤 남으므로 잠시 기다린다. */
     private static String lineWith(CapturedOutput output, String traceId) {
         long until = System.currentTimeMillis() + 3000;
         while (System.currentTimeMillis() < until) {
             for (String line : output.getOut().split("\\R")) {
-                if (line.contains("traceId=" + traceId)) {
+                if (line.contains(" access ") && line.contains("traceId=" + traceId)) {
                     return line;
                 }
             }
             Thread.onSpinWait();
         }
-        throw new AssertionError("traceId=" + traceId + " 로그가 없음");
+        throw new AssertionError("traceId=" + traceId + " access 로그가 없음");
     }
 
     private WebTestClient client() {

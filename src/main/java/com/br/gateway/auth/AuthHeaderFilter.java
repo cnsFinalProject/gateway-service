@@ -23,7 +23,8 @@ import reactor.core.publisher.Mono;
 @Component
 public class AuthHeaderFilter implements GlobalFilter, Ordered {
 
-    static final List<String> FROM_TOKEN = List.of("X-User-Id", "X-User-Role", "X-Session-Id", "X-Signup-Id");
+    static final List<String> FROM_TOKEN = List.of(
+            "X-User-Id", "X-User-Role", "X-Session-Id", "X-Signup-Id", "X-Service-Token");
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {

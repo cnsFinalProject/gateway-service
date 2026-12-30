@@ -24,9 +24,10 @@ class CorsConfig {
         admin.setAllowedOrigins(adminWebOrigin.isBlank() ? List.of() : List.of(adminWebOrigin));
         admin.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         admin.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        admin.setExposedHeaders(List.of("X-Trace-Id"));
         admin.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/v1/**", admin);
+        source.registerCorsConfiguration("/api/v1/admin/**", admin);
         return source;
     }
 }

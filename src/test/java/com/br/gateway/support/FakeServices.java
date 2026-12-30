@@ -24,7 +24,8 @@ import com.sun.net.httpserver.HttpServer;
  */
 public final class FakeServices implements AutoCloseable {
 
-    private static final String[] SEEN_HEADERS = {"X-User-Id", "X-User-Role", "X-Session-Id", "X-Signup-Id", "X-Device-Id"};
+    private static final String[] SEEN_HEADERS = {
+            "X-User-Id", "X-User-Role", "X-Session-Id", "X-Signup-Id", "X-Device-Id", "X-Service-Token"};
 
     private final Map<String, HttpServer> servers = new LinkedHashMap<>();
     private final Map<String, String> urls = new LinkedHashMap<>();

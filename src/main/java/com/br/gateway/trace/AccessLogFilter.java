@@ -12,6 +12,7 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 
 /**
  * 요청마다 한 줄을 남긴다: 메서드, 경로, 상태, 걸린 시간, traceId, userId (gateway 준비 문서 6장, INF-06).
@@ -34,7 +35,10 @@ public class AccessLogFilter implements WebFilter {
         }
         long start = System.nanoTime();
         return chain.filter(exchange).doFinally(signal -> {
-            HttpStatusCode status = exchange.getResponse().getStatusCode();
+            // 응답 커밋 전 클라이언트 취소(CANCEL) 시 기본 200 오표기를 막기 위해 상태를 "-"로 남긴다.
+            HttpStatusCode status = signal == SignalType.CANCEL && !exchange.getResponse().isCommitted()
+                    ? null
+                    : exchange.getResponse().getStatusCode();
             log.info("{} {} {} {}ms traceId={} userId={}",
                     exchange.getRequest().getMethod().name(), safePath(path),
                     status == null ? "-" : status.value(), (System.nanoTime() - start) / 1_000_000,
